@@ -357,12 +357,12 @@ function startGPS() {
 /* ---------- ocena ---------- */
 const Q = {
   naw: ['asfalt', 'kostka', 'beton/płyty', 'żwir', 'grunt'],
-  stan: ['git', 'pół lipa', 'lipa'],
+  stan: ['bez lipy', 'pół lipa', 'lipa'],
   ot: ['odludzie', 'auta', 'ludzie', 'sklep', 'szlaban/brama'],
 };
 const QUICK = {'zamknięte': 'Nie da się wjechać', 'nie ma placu': 'Nie ma tu placu'};
 const isQuick = o => o && !o.ocena && (o.ot || []).some(x => QUICK[x]);
-const TONE = {git: 'good', 'pół lipa': 'bad', lipa: 'bad', odludzie: 'good', auta: 'bad', ludzie: 'bad', sklep: 'bad', 'szlaban/brama': 'bad', 'zamknięte': 'bad', 'nie ma placu': 'bad'};
+const TONE = {'bez lipy': 'good', 'pół lipa': 'bad', lipa: 'bad', odludzie: 'good', auta: 'bad', ludzie: 'bad', sklep: 'bad', 'szlaban/brama': 'bad', 'zamknięte': 'bad', 'nie ma placu': 'bad'};
 let cur = null, draft = null;
 function openRate(nr) {
   cur = DATA.find(x => x.nr === nr); if (!cur) return;
@@ -385,9 +385,9 @@ function drawRate() {
       `<button type="button" class="btn no${d.ot.includes(v) ? ' on' : ''}" data-quick="${esc(v)}">${l}</button>`).join('')}</div></div>
     <div class="q"><b>Ocena ogólna</b><div class="stars">${[1, 2, 3, 4, 5].map(i => `<button type="button" data-star="${i}" class="${i <= d.ocena ? 'on' : ''}" aria-label="${i} gwiazdki">★</button>`).join('')}</div></div>
     <div class="q"><b>Nawierzchnia</b><div class="opts">${opts('naw')}</div></div>
-    <div class="q"><b>Stan</b><div class="opts">${opts('stan')}</div></div>
+    <div class="q"><b>Lipa</b><div class="opts">${opts('stan')}</div></div>
     <div class="q"><b>Otoczenie (można kilka)</b><div class="opts">${opts('ot', true)}</div></div>
-    <div class="q"><b>Komentarz (opcjonalnie)</b><textarea id="kom" placeholder="np. git żwir ale odludzie / wjazd od tyłu">${esc(d.kom)}</textarea></div>
+    <div class="q"><b>Komentarz (opcjonalnie)</b><textarea id="kom" placeholder="np. równy żwir, odludzie / wjazd od tyłu">${esc(d.kom)}</textarea></div>
     <div class="rfoot"><button class="btn go" type="button" data-save="next">Zapisz i następne</button>
       <button class="btn" type="button" data-save="close">Zapisz</button></div>`;
 }

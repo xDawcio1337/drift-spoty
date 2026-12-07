@@ -92,6 +92,8 @@ textarea{width:100%;min-height:60px;border-radius:12px;border:1px solid var(--li
 @keyframes shake{25%{transform:translateX(-8px)}50%{transform:translateX(8px)}75%{transform:translateX(-4px)}}
 @media(prefers-reduced-motion:reduce){#lock .shake{animation:none}}
 body.locked .app,body.locked .toast{display:none}
+body.adding #map{cursor:crosshair}
+.inp{height:42px;border-radius:12px;border:1px solid var(--line);background:var(--panel);color:var(--ink);font:15px Barlow,sans-serif;padding:0 11px}
 .leaflet-control-attribution{background:rgba(14,16,19,.6)!important;color:#777!important;font-size:10px}
 @media(max-width:1100px){.main{grid-template-columns:240px minmax(0,1fr) 380px}}
 @media(max-width:820px){
@@ -124,6 +126,7 @@ body.locked .app,body.locked .toast{display:none}
     <button class="chip" data-min="40">40+</button>
     <button class="chip on" data-min="50">50+</button>
     <button class="chip" data-min="60">60+</button>
+    <button class="chip" id="trawonly">Tylko trawniki</button>
     <button class="chip" id="showdone">Pokaż ocenione</button>
     <button class="send" id="send" type="button" disabled>Wyślij oceny (0)</button>
     <a class="back" href="./">← mapa</a>
@@ -156,11 +159,11 @@ const gsat = s => `https://www.google.com/maps/@${s.lat},${s.lon},120m/data=!3m1
 const gsv = s => `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${s.lat},${s.lon}`;
 
 const Q = {
-  naw: ['asfalt', 'kostka', 'beton/płyty', 'żwir', 'grunt'],
+  naw: ['asfalt', 'kostka', 'beton/płyty', 'żwir', 'trawa', 'grunt'],
   stan: ['bez lipy', 'pół lipa', 'lipa'],
   ot: ['odludzie', 'auta', 'ludzie', 'sklep', 'szlaban/brama'],
 };
-const KEYS = {a: 'asfalt', k: 'kostka', b: 'beton/płyty', z: 'żwir', g: 'grunt'};
+const KEYS = {a: 'asfalt', k: 'kostka', b: 'beton/płyty', z: 'żwir', t: 'trawa', g: 'grunt'};
 const QUICK = {'zamknięte': 'Nie da się wjechać', 'nie ma placu': 'Nie ma tu placu'};
 const TONE = {'bez lipy': 'good', 'pół lipa': 'bad', lipa: 'bad', odludzie: 'good', auta: 'bad', ludzie: 'bad', sklep: 'bad', 'szlaban/brama': 'bad'};
 const isQuick = o => o && !o.ocena && (o.ot || []).some(x => QUICK[x]);
@@ -184,7 +187,7 @@ function status(s) {
   return `<span class="qs ok">${o.ocena ? '★' + o.ocena : '✓'}</span>`;
 }
 function build() {
-  const base = DATA.filter(s => s.score >= minScore && !rejected(s)).sort((a, b) => b.score - a.score);
+  const base = DATA.filter(s => s.score >= minScore && !rejected(s) && (!trawOnly || /^Trawnik/.test(s.opis))).sort((a, b) => b.score - a.score);
   const done = base.filter(s => OC[key(s)]).length;
   $('pbar').style.width = (base.length ? 100 * done / base.length : 0) + '%';
   $('ptxt').textContent = `ocenione ${done} / ${base.length}`;
@@ -198,6 +201,8 @@ function build() {
 
 /* ---------- wybor miejsca ---------- */
 function select(s) {
+  if (newCircle) { if (newCircle.handle) map.removeLayer(newCircle.handle); clearNew(); }
+  addMode = false; document.body.classList.remove('adding');
   cur = s;
   const o = OC[key(s)] || {};
   draft = {ocena: o.ocena || 0, naw: o.naw || '', stan: o.stan || '', ot: [...(o.ot || [])], kom: o.kom || ''};
@@ -211,13 +216,33 @@ function select(s) {
   build(); drawSide();
   const el = document.querySelector(`.qi[data-nr="${s.nr}"]`); if (el) el.scrollIntoView({block: 'nearest'});
 }
-function drawSide() {
-  const s = cur, d = draft;
-  if (!s) { $('side').innerHTML = '<div class="empty">Brak miejsc do sprawdzenia.</div>'; return; }
+function fields(d) {
   const opts = (g, multi) => Q[g].map(v => {
     const on = multi ? d[g].includes(v) : d[g] === v;
     return `<button type="button" class="opt${on ? ' on ' + (TONE[v] || '') : ''}" data-g="${g}" data-v="${esc(v)}">${esc(v)}</button>`;
   }).join('');
+  return `
+    <div class="q"><b>Ocena ogólna <kbd>1</kbd>–<kbd>5</kbd></b><div class="stars">${[1, 2, 3, 4, 5].map(i => `<button type="button" data-star="${i}" class="${i <= d.ocena ? 'on' : ''}" aria-label="${i} gwiazdki">★</button>`).join('')}</div></div>
+    <div class="q"><b>Nawierzchnia <kbd>A</kbd> <kbd>K</kbd> <kbd>B</kbd> <kbd>Z</kbd> <kbd>T</kbd> <kbd>G</kbd></b><div class="opts">${opts('naw')}</div></div>
+    <div class="q"><b>Lipa</b><div class="opts">${opts('stan')}</div></div>
+    <div class="q"><b>Otoczenie (można kilka)</b><div class="opts">${opts('ot', true)}</div></div>
+    <div class="q"><b>Komentarz</b><textarea id="kom" placeholder="np. równy żwir, odludzie / wjazd od tyłu">${esc(d.kom)}</textarea></div>`;
+}
+function drawSide() {
+  const s = cur, d = draft;
+  if (!s) { $('side').innerHTML = '<div class="empty">Brak miejsc do sprawdzenia.</div>'; return; }
+  if (s.nowe) {
+    $('side').innerHTML = `
+      <div class="head"><h2>Nowe miejsce</h2><div class="meta">${s.obok ? `<span>obok: ${esc(s.obok)}</span>` : ''}<span>${s.lat.toFixed(5)}, ${s.lon.toFixed(5)}</span></div></div>
+      <div class="info">Niebieskie kółko na mapie to nowe miejsce – możesz je przeciągnąć. Program doda je do rankingu jako osobne miejsce.</div>
+      <div class="q"><b>Nazwa (opcjonalnie)</b><input id="nazwa" class="inp" value="${esc(d.nazwa)}" placeholder="np. trawnik przy cmentarzu"></div>
+      <div class="q"><b>Wielkość</b><div class="opts">${Object.entries(SIZES).map(([l, m]) =>
+        `<button type="button" class="opt${d.promien === m ? ' on' : ''}" data-size="${m}">${l}</button>`).join('')}</div></div>
+      ${fields(d)}
+      <div class="quick"><button class="btn go" type="button" data-save="next">Zapisz nowe miejsce <kbd style="opacity:.8">Enter</kbd></button>
+        <button class="btn" type="button" data-cancel>Anuluj</button></div>`;
+    return;
+  }
   const p = s.pkt || {};
   $('side').innerHTML = `
     <div class="score"><div class="big" style="background:${col(s.score)}"><b>${s.score}</b><span>PKT</span></div>
@@ -226,23 +251,68 @@ function drawSide() {
     <div class="info"><div><b>Nawierzchnia wg programu:</b> ${esc(s.nawierzchnia)}</div><div><b>Pusto:</b> ${esc(s.kiedy)}</div>${s.uwagi ? `<div><b>Uwagi:</b> ${esc(s.uwagi)}</div>` : ''}</div>
     <div class="q"><b>Szybko <kbd>N</kbd> <kbd>X</kbd></b><div class="quick">${Object.entries(QUICK).map(([v, l]) =>
       `<button type="button" class="btn no${d.ot.includes(v) ? ' on' : ''}" data-quick="${esc(v)}">${l}</button>`).join('')}</div></div>
-    <div class="q"><b>Ocena ogólna <kbd>1</kbd>–<kbd>5</kbd></b><div class="stars">${[1, 2, 3, 4, 5].map(i => `<button type="button" data-star="${i}" class="${i <= d.ocena ? 'on' : ''}" aria-label="${i} gwiazdki">★</button>`).join('')}</div></div>
-    <div class="q"><b>Nawierzchnia <kbd>A</kbd> <kbd>K</kbd> <kbd>B</kbd> <kbd>Z</kbd> <kbd>G</kbd></b><div class="opts">${opts('naw')}</div></div>
-    <div class="q"><b>Lipa</b><div class="opts">${opts('stan')}</div></div>
-    <div class="q"><b>Otoczenie (można kilka)</b><div class="opts">${opts('ot', true)}</div></div>
-    <div class="q"><b>Komentarz</b><textarea id="kom" placeholder="np. równy żwir, odludzie / wjazd od tyłu">${esc(d.kom)}</textarea></div>
+    <button class="btn" type="button" data-addnew>+ Obok jest lepsze miejsce (np. trawnik) – zaznacz na mapie</button>
+    ${fields(d)}
     <div class="quick"><button class="btn go" type="button" data-save="next">Zapisz i następne <kbd style="opacity:.8">Enter</kbd></button>
       ${OC[key(s)] ? '<button class="btn" type="button" data-del>Usuń ocenę</button>' : ''}</div>
-    <div class="hint">Skróty: <kbd>1</kbd>–<kbd>5</kbd> gwiazdki · <kbd>A</kbd>/<kbd>K</kbd>/<kbd>B</kbd>/<kbd>Z</kbd>/<kbd>G</kbd> nawierzchnia ·
-      <kbd>N</kbd> nie da się wjechać · <kbd>X</kbd> nie ma placu · <kbd>Enter</kbd> zapisz i dalej · <kbd>←</kbd> <kbd>→</kbd> bez zapisu ·
+    <div class="hint">Skróty: <kbd>1</kbd>–<kbd>5</kbd> gwiazdki · <kbd>A</kbd>/<kbd>K</kbd>/<kbd>B</kbd>/<kbd>Z</kbd>/<kbd>T</kbd>/<kbd>G</kbd> nawierzchnia ·
+      <kbd>N</kbd> nie da się wjechać · <kbd>X</kbd> nie ma placu · <kbd>P</kbd> nowe miejsce obok · <kbd>Enter</kbd> zapisz i dalej · <kbd>←</kbd> <kbd>→</kbd> bez zapisu ·
       <kbd>S</kbd> Street View · <kbd>M</kbd> Google Maps</div>`;
 }
+
+/* ---------- nowe miejsce obok ---------- */
+const SIZES = {'mały (~1300 m²)': 20, 'średni (~2800 m²)': 30, 'duży (~6400 m²)': 45};
+let addMode = false, back = null, newCircle = null;
+const newLayer = L.layerGroup().addTo(map);
+function drawNew() {
+  newLayer.clearLayers();
+  for (const o of Object.values(OC).filter(o => o.nowe))
+    L.circle([o.lat, o.lon], {radius: o.promien || 30, color: '#4c9bff', weight: 2, fillOpacity: .25, interactive: false})
+      .bindTooltip(esc(o.nazwa || 'Nowe miejsce'), {permanent: false}).addTo(newLayer);
+}
+function startAdd() {
+  if (!cur || cur.nowe) return;
+  addMode = true; back = cur; document.body.classList.add('adding');
+  toast('Kliknij na mapie w miejsce, które jest lepsze (np. trawnik).', 'Anuluj', () => { addMode = false; document.body.classList.remove('adding'); });
+}
+function clearNew() { if (newCircle) { map.removeLayer(newCircle); newCircle = null; } }
+map.on('click', e => {
+  if (!addMode) return;
+  addMode = false; document.body.classList.remove('adding'); $('toast').hidden = true;
+  cur = {nr: -1, nowe: true, lat: +e.latlng.lat.toFixed(6), lon: +e.latlng.lng.toFixed(6), obok: back ? back.opis : ''};
+  draft = {ocena: 0, naw: '', stan: '', ot: [], kom: '', nazwa: '', promien: 30};
+  clearNew();
+  newCircle = L.circle([cur.lat, cur.lon], {radius: draft.promien, color: '#4c9bff', weight: 3, fillOpacity: .3}).addTo(map);
+  const h = L.marker([cur.lat, cur.lon], {draggable: true, opacity: 0}).addTo(map);
+  newCircle.handle = h;
+  h.on('drag', ev => { const ll = ev.target.getLatLng(); newCircle.setLatLng(ll); cur.lat = +ll.lat.toFixed(6); cur.lon = +ll.lng.toFixed(6); });
+  h.on('dragend', () => drawSide());
+  drawSide();
+});
+function cancelNew() {
+  if (newCircle && newCircle.handle) map.removeLayer(newCircle.handle);
+  clearNew();
+  if (back) select(back);
+}
+function saveNew() {
+  draft.kom = $('kom').value.trim();
+  draft.nazwa = $('nazwa').value.trim();
+  const k = key(cur);
+  OC[k] = {lat: cur.lat, lon: cur.lon, opis: draft.nazwa || `Nowe miejsce obok: ${cur.obok}`, nowe: true, ...draft, data: today(), sent: false};
+  saveOC(); drawNew();
+  if (newCircle && newCircle.handle) map.removeLayer(newCircle.handle);
+  clearNew();
+  toast('Dodane nowe miejsce ✓');
+  if (back) select(back); else { cur = null; build(); drawSide(); }
+}
+
 function step(dir) {
   if (!list.length) return;
   const i = cur ? list.findIndex(x => x.nr === cur.nr) : -1;
   select(list[(i + dir + list.length) % list.length]);
 }
 function save() {
+  if (cur && cur.nowe) return saveNew();
   draft.kom = ($('kom') ? $('kom').value : draft.kom).trim();
   if (!draft.ocena && !draft.naw && !draft.stan && !draft.ot.length && !draft.kom) { toast('Nic nie zaznaczone – pomijam.'); return step(1); }
   OC[key(cur)] = {lat: cur.lat, lon: cur.lon, opis: cur.opis, ...draft, data: today(), sent: false};
@@ -258,6 +328,14 @@ function save() {
 $('side').addEventListener('click', e => {
   const t = e.target.closest('button'); if (!t) return;
   if (t.dataset.save) return save();
+  if (t.dataset.addnew != null) return startAdd();
+  if (t.dataset.cancel != null) return cancelNew();
+  if (t.dataset.size) {
+    draft.kom = $('kom').value; draft.nazwa = $('nazwa').value; draft.promien = +t.dataset.size;
+    if (newCircle) newCircle.setRadius(draft.promien);
+    return drawSide();
+  }
+  if ($('nazwa')) draft.nazwa = $('nazwa').value;
   if (t.dataset.del != null) { delete OC[key(cur)]; saveOC(); select(cur); return; }
   if (t.dataset.quick) { draft = {ocena: 0, naw: '', stan: '', ot: [t.dataset.quick], kom: $('kom').value}; return save(); }
   draft.kom = $('kom').value;
@@ -278,9 +356,16 @@ document.querySelectorAll('[data-min]').forEach(c => c.addEventListener('click',
   build(); if (!cur || !list.some(x => x.nr === cur.nr)) list[0] ? select(list[0]) : (cur = null, drawSide());
 }));
 $('showdone').addEventListener('click', () => { showDone = !showDone; $('showdone').classList.toggle('on', showDone); build(); });
+let trawOnly = false;
+$('trawonly').addEventListener('click', () => {
+  trawOnly = !trawOnly; $('trawonly').classList.toggle('on', trawOnly);
+  build(); if (!cur || !list.some(x => x.nr === cur.nr)) list[0] ? select(list[0]) : (cur = null, drawSide());
+});
 
 document.addEventListener('keydown', e => {
-  if (!cur || e.target.tagName === 'TEXTAREA' || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (!cur || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'INPUT' || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (cur.nowe && 'nxp'.includes(e.key.toLowerCase())) return;
+  if (e.key.toLowerCase() === 'p') { startAdd(); e.preventDefault(); return; }
   const k = e.key.toLowerCase();
   const open = url => { const a = document.createElement('a'); a.href = url; a.target = '_blank'; a.rel = 'noopener'; a.click(); };
   if (k >= '1' && k <= '5') { draft.ocena = +k === draft.ocena ? 0 : +k; drawSide(); }
@@ -337,7 +422,7 @@ function unlock() {
   fetch('spoty.json').then(r => r.json()).then(d => {
     DATA = d;
     others = L.layerGroup(DATA.filter(s => !rejected(s)).map(s => L.polygon(s.o, {color: col(s.score), weight: 1, fillOpacity: .12, interactive: false}))).addTo(map);
-    build(); list[0] ? select(list[0]) : drawSide();
+    build(); drawNew(); list[0] ? select(list[0]) : drawSide();
   }).catch(() => { $('side').innerHTML = '<div class="empty">Nie udało się wczytać danych.</div>'; });
 }
 $('lockf').addEventListener('submit', async e => {

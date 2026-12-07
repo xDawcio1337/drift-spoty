@@ -135,6 +135,8 @@ body.mini{--sheet:150px}
 .stars button.on{color:#ffc93a;border-color:#6b5a20;background:#2a2412}
 textarea{width:100%;min-height:64px;border-radius:13px;border:1px solid var(--line);background:var(--panel);color:var(--ink);font:16px Barlow,sans-serif;padding:10px 12px;resize:vertical}
 .rfoot{display:flex;gap:8px}
+.btn.no{background:rgba(255,75,58,.1);border-color:rgba(255,75,58,.45);color:#ff8f80}
+.btn.no.on{background:var(--acc);border-color:var(--acc);color:#fff}
 .toast{position:fixed;z-index:20;left:12px;right:12px;bottom:calc(var(--sheet) + 14px);max-width:520px;margin:auto;background:#262b32;border-radius:14px;padding:12px 14px;font-size:14px;display:flex;gap:10px;align-items:center;box-shadow:0 6px 20px rgba(0,0,0,.5)}
 .toast[hidden]{display:none}
 .toast span{flex:1}
@@ -236,7 +238,7 @@ function popup(s) {
 function pinIcon(s) {
   const z = s.nr === sel ? 42 : 34;
   return L.divIcon({className: '', iconSize: [z, z], iconAnchor: [z / 2, z], popupAnchor: [0, -z],
-    html: `<div class="pin${s.nr === sel ? ' sel' : ''}${OC[key(s)] ? ' done' : ''}" style="background:${col(s.score)}"><b>${s.score}</b>${OC[key(s)] ? `<i>★${OC[key(s)].ocena || '?'}</i>` : ''}</div>`});
+    html: `<div class="pin${s.nr === sel ? ' sel' : ''}${OC[key(s)] ? ' done' : ''}" style="background:${col(s.score)}"><b>${s.score}</b>${OC[key(s)] ? `<i>${isQuick(OC[key(s)]) ? '✕' : '★' + (OC[key(s)].ocena || '?')}</i>` : ''}</div>`});
 }
 function drawLayers() {
   for (const k in layers) { map.removeLayer(layers[k].poly); map.removeLayer(layers[k].pin); }
@@ -258,7 +260,8 @@ function shown() { return DATA.filter(s => s.score >= minScore && !rejected(s) &
 function tags(s) {
   const out = [];
   const o = OC[key(s)];
-  if (o) out.push(['done-tag', esc(`Twoja ocena: ${'★'.repeat(o.ocena || 0)}${[o.naw, o.stan, ...(o.ot || [])].filter(Boolean).length ? ' · ' + [o.naw, o.stan, ...(o.ot || [])].filter(Boolean).join(', ') : ''}${o.sent ? '' : ' (niewysłana)'}`)]);
+  if (isQuick(o)) out.push(['warn', esc(`Twoja ocena: ${o.ot.filter(x => QUICK[x]).map(x => QUICK[x].toLowerCase()).join(', ')}${o.kom ? ' – ' + o.kom : ''}${o.sent ? '' : ' (niewysłana)'}`)]);
+  else if (o) out.push(['done-tag', esc(`Twoja ocena: ${'★'.repeat(o.ocena || 0)}${[o.naw, o.stan, ...(o.ot || [])].filter(Boolean).length ? ' · ' + [o.naw, o.stan, ...(o.ot || [])].filter(Boolean).join(', ') : ''}${o.sent ? '' : ' (niewysłana)'}`)]);
   const n = (s.nawierzchnia || '').toLowerCase();
   if (/asfalt|beton|kostk|twarda/.test(n)) out.push(['good', esc(s.nawierzchnia.replace(/\s*\(.*\)/, ''))]);
   else if (/grunt|żwir|nieużyt|trawa/.test(n)) out.push(['warn', esc(s.nawierzchnia.replace(/\s*\(.*\)/, ''))]);
@@ -355,8 +358,10 @@ function startGPS() {
 const Q = {
   naw: ['asfalt', 'kostka', 'beton/płyty', 'żwir', 'grunt'],
   stan: ['git', 'pół lipa', 'lipa'],
-  ot: ['odludzie', 'auta', 'ludzie', 'sklep', 'szlaban/brama', 'zamknięte', 'nie ma placu'],
+  ot: ['odludzie', 'auta', 'ludzie', 'sklep', 'szlaban/brama'],
 };
+const QUICK = {'zamknięte': 'Nie da się wjechać', 'nie ma placu': 'Nie ma tu placu'};
+const isQuick = o => o && !o.ocena && (o.ot || []).some(x => QUICK[x]);
 const TONE = {git: 'good', 'pół lipa': 'bad', lipa: 'bad', odludzie: 'good', auta: 'bad', ludzie: 'bad', sklep: 'bad', 'szlaban/brama': 'bad', 'zamknięte': 'bad', 'nie ma placu': 'bad'};
 let cur = null, draft = null;
 function openRate(nr) {
@@ -376,6 +381,8 @@ function drawRate() {
       <button class="x" type="button" data-close aria-label="Zamknij">×</button></div>
     <div class="glinks"><a class="btn go" href="${gpin(s)}" target="_blank" rel="noopener">${ICON.pin}Pinezka w Google Maps</a>
       <a class="btn" href="${gsat(s)}" target="_blank" rel="noopener">${ICON.eye}Satelita</a></div>
+    <div class="q"><b>Szybko – jedno dotknięcie zapisuje i idzie dalej</b><div class="glinks">${Object.entries(QUICK).map(([v, l]) =>
+      `<button type="button" class="btn no${d.ot.includes(v) ? ' on' : ''}" data-quick="${esc(v)}">${l}</button>`).join('')}</div></div>
     <div class="q"><b>Ocena ogólna</b><div class="stars">${[1, 2, 3, 4, 5].map(i => `<button type="button" data-star="${i}" class="${i <= d.ocena ? 'on' : ''}" aria-label="${i} gwiazdki">★</button>`).join('')}</div></div>
     <div class="q"><b>Nawierzchnia</b><div class="opts">${opts('naw')}</div></div>
     <div class="q"><b>Stan</b><div class="opts">${opts('stan')}</div></div>
@@ -401,6 +408,7 @@ $('rbox').addEventListener('click', e => {
   const t = e.target.closest('button'); if (!t) return;
   if (t.dataset.close != null) return closeRate();
   if (t.dataset.save) return saveRate(t.dataset.save);
+  if (t.dataset.quick) { draft = {ocena: 0, naw: '', stan: '', ot: [t.dataset.quick], kom: ''}; return saveRate('next'); }
   draft.kom = $('kom').value;
   if (t.dataset.star) draft.ocena = +t.dataset.star === draft.ocena ? 0 : +t.dataset.star;
   if (t.dataset.g) {

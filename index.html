@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#131518">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Spoty drift">
+<title>Spoty do driftu · GPS</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700&family=Barlow:wght@400;600&display=swap">
+<style>
+:root{--bg:#131518;--panel:#1c1f23;--ink:#eef0f2;--mut:#9aa1a9;--line:#2d3137;--acc:#ff4b3a}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1.45 Barlow,system-ui,sans-serif}
+#map{position:fixed;inset:0;bottom:42vh;z-index:1}
+#sheet{position:fixed;left:0;right:0;bottom:0;height:42vh;background:var(--bg);z-index:2;display:flex;flex-direction:column;border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+.bar{display:flex;gap:8px;align-items:center;padding:10px 12px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.bar h1{font:700 20px "Barlow Condensed",sans-serif;margin:0;flex:1}
+.bar select{font:15px Barlow,sans-serif;min-height:40px;border-radius:10px;border:1.5px solid var(--line);background:var(--panel);color:var(--ink);padding:0 8px}
+.st{font-size:13px;color:var(--mut);padding:6px 12px 0}
+.list{overflow-y:auto;flex:1;padding:8px 12px 16px;display:grid;gap:8px;align-content:start}
+.it{background:var(--panel);border-radius:12px;padding:10px 12px;display:grid;grid-template-columns:44px minmax(0,1fr);gap:4px 10px;border:2px solid transparent}
+.it.sel{border-color:var(--acc)}
+.b{width:44px;height:44px;border-radius:9px;display:grid;place-items:center;font:700 20px "Barlow Condensed",sans-serif;color:#111}
+.t{font-weight:600;line-height:1.25}.t small{display:block;color:var(--mut);font-weight:400;font-size:13px}
+.d{color:var(--acc);font-weight:600}
+.w{grid-column:1/-1;font-size:13px;color:var(--mut)}
+.acts{grid-column:1/-1;display:flex;gap:6px;flex-wrap:wrap;margin-top:4px}
+.btn{flex:1;display:inline-flex;align-items:center;justify-content:center;min-height:42px;padding:0 10px;border-radius:10px;border:1.5px solid var(--line);color:var(--ink);text-decoration:none;font-weight:600;font-size:14px;white-space:nowrap;background:transparent}
+.btn.go{background:var(--acc);border-color:var(--acc);color:#fff;flex:1.6}
+.loc{position:fixed;right:12px;bottom:calc(42vh + 12px);z-index:3;width:48px;height:48px;border-radius:24px;border:0;background:var(--panel);color:var(--ink);font-size:22px;box-shadow:0 2px 8px #0008}
+.me-dot{width:16px;height:16px;border-radius:50%;background:#3b82f6;border:3px solid #fff;box-shadow:0 0 0 6px #3b82f655}
+.leaflet-popup-content{font:14px/1.4 Barlow,sans-serif}
+@media(min-width:900px){#map{bottom:0;right:420px}#sheet{left:auto;width:420px;height:100%;top:0;border-top:0;border-left:1px solid var(--line)}.loc{bottom:24px;right:444px}}
+</style>
+</head>
+<body>
+<div id="map"></div>
+<button class="loc" id="loc" title="Pokaż mnie" aria-label="Pokaż moją lokalizację">◎</button>
+<div id="sheet">
+  <div class="bar">
+    <h1>Spoty do driftu</h1>
+    <select id="min" aria-label="Minimum punktów"><option value="0">wszystkie</option><option value="40">40+ pkt</option><option value="50" selected>50+ pkt</option><option value="60">60+ pkt</option></select>
+    <select id="sort" aria-label="Sortowanie"><option value="me">najbliżej</option><option value="score">punkty</option></select>
+  </div>
+  <div class="st" id="st">Szukam Twojej lokalizacji…</div>
+  <div class="list" id="list"></div>
+</div>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+{
+const CLAUDE_URL = 'https://claude.ai/artifact/VwN4ikcG3FEpt65NPxesqr';
+const $ = id => document.getElementById(id);
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const col = s => s >= 60 ? '#2fbf71' : s >= 50 ? '#f2c230' : s >= 40 ? '#f2862e' : '#c0634f';
+const rejected = s => /ODPADA|PRYWATNY/.test(s.uwagi);
+const km = (a, b) => { const kx = 111.32 * Math.cos(a[0] * Math.PI / 180); return Math.hypot((a[1] - b[1]) * kx, (a[0] - b[0]) * 110.54); };
+const fmt = d => d < 10 ? d.toFixed(1).replace('.', ',') : Math.round(d);
+const nav = s => `https://www.google.com/maps/dir/?api=1&destination=${s.lat},${s.lon}&travelmode=driving`;
+
+const sat = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {maxZoom: 19, attribution: 'Esri'});
+const osm = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom: 19, attribution: '© OpenStreetMap'});
+const map = L.map('map', {layers: [sat], zoomControl: false}).setView([51.2465, 22.5684], 11);
+L.control.layers({'Satelita': sat, 'Mapa': osm}, null, {position: 'topleft'}).addTo(map);
+
+let DATA = [], me = null, meMarker = null, sel = null, layers = {}, follow = true;
+
+function popup(s) {
+  return `<b>${s.score} pkt</b> · ${esc(s.opis)}<br>${s.pow_m2.toLocaleString('pl')} m² · ${esc(s.nawierzchnia)}<br>
+    Pusto: ${esc(s.kiedy)}${me ? `<br><b>${fmt(km(me, [s.lat, s.lon]))} km od Ciebie</b>` : ''}<br>
+    <a href="${nav(s)}" target="_blank" rel="noopener">Nawiguj</a> · <a href="${CLAUDE_URL}" target="_blank" rel="noopener">Oceń w Claude</a>`;
+}
+
+function drawLayers() {
+  for (const k in layers) map.removeLayer(layers[k]);
+  layers = {};
+  for (const s of shown()) {
+    const g = L.polygon(s.o, {color: col(s.score), weight: 2, fillOpacity: .3}).bindPopup(() => popup(s));
+    g.on('click', () => pick(s.nr, false));
+    layers[s.nr] = g.addTo(map);
+  }
+}
+function shown() {
+  const min = +$('min').value;
+  return DATA.filter(s => s.score >= min && !rejected(s));
+}
+function render() {
+  const list = shown();
+  if ($('sort').value === 'me' && me) list.sort((a, b) => km(me, [a.lat, a.lon]) - km(me, [b.lat, b.lon]));
+  else list.sort((a, b) => b.score - a.score);
+  $('list').innerHTML = list.slice(0, 80).map(s => `<div class="it${s.nr === sel ? ' sel' : ''}" data-nr="${s.nr}">
+    <div class="b" style="background:${col(s.score)}">${s.score}</div>
+    <div class="t">${esc(s.opis)}<small>${me ? `<span class="d">${fmt(km(me, [s.lat, s.lon]))} km</span> · ` : ''}${s.pow_m2.toLocaleString('pl')} m² · ${esc(s.nawierzchnia)}</small></div>
+    <div class="w">Pusto: ${esc(s.kiedy)}${s.uwagi ? ' · ' + esc(s.uwagi) : ''}</div>
+    <div class="acts"><a class="btn go" href="${nav(s)}" target="_blank" rel="noopener">Nawiguj</a>
+      <button class="btn" type="button" data-show="${s.nr}">Pokaż</button>
+      <a class="btn" href="${CLAUDE_URL}" target="_blank" rel="noopener">Oceń</a></div></div>`).join('')
+    || '<div class="st">Brak miejsc – zmień minimum punktów.</div>';
+}
+function pick(nr, fly) {
+  sel = nr; render();
+  const s = DATA.find(x => x.nr === nr); if (!s) return;
+  if (fly) { follow = false; map.flyTo([s.lat, s.lon], 18); layers[nr] && layers[nr].openPopup(); }
+  const el = document.querySelector(`[data-nr="${nr}"]`); if (el) el.scrollIntoView({block: 'nearest', behavior: 'smooth'});
+}
+
+$('list').addEventListener('click', e => { const b = e.target.closest('[data-show]'); if (b) pick(+b.dataset.show, true); });
+$('min').addEventListener('change', () => { drawLayers(); render(); });
+$('sort').addEventListener('change', render);
+$('loc').addEventListener('click', () => { follow = true; if (me) map.flyTo(me, 15); });
+map.on('dragstart', () => { follow = false; });
+
+function onPos(p) {
+  const first = !me;
+  me = [p.coords.latitude, p.coords.longitude];
+  if (!meMarker) meMarker = L.marker(me, {icon: L.divIcon({className: '', html: '<div class="me-dot"></div>', iconSize: [16, 16]}), zIndexOffset: 1000}).addTo(map);
+  else meMarker.setLatLng(me);
+  const best = DATA.filter(s => s.score >= 55 && !rejected(s)).sort((a, b) => km(me, [a.lat, a.lon]) - km(me, [b.lat, b.lon]))[0];
+  $('st').innerHTML = best ? `Najbliższe dobre (55+): <b>${esc(best.opis)}</b> – ${fmt(km(me, [best.lat, best.lon]))} km` : 'Lokalizacja OK';
+  if (first) { $('sort').value = 'me'; if (follow) map.setView(me, 13); }
+  render();
+}
+function onErr(e) {
+  $('st').textContent = e && e.code === 1 ? 'Brak zgody na lokalizację – włącz ją w ustawieniach przeglądarki dla tej strony.' : 'Nie mogę ustalić lokalizacji. Sortuję po punktach.';
+  $('sort').value = 'score'; render();
+}
+
+fetch('spoty.json').then(r => r.json()).then(d => {
+  DATA = d; drawLayers(); render();
+  if (navigator.geolocation) navigator.geolocation.watchPosition(onPos, onErr, {enableHighAccuracy: true, maximumAge: 15000, timeout: 20000});
+  else onErr();
+}).catch(() => { $('st').textContent = 'Nie udało się wczytać danych.'; });
+}
+</script>
+</body>
+</html>

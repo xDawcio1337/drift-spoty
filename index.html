@@ -81,6 +81,18 @@ body.mini{--sheet:150px}
 .route .sub{display:flex;justify-content:space-between;align-items:center;font-size:13px;color:var(--mut);padding:0 4px}
 .route .sub button{border:0;background:none;color:var(--acc2);font-weight:700;padding:4px 0}
 .tag.done{background:rgba(76,155,255,.15);color:#7db6ff}
+.loop{display:flex;gap:6px;align-items:center;font-size:13px;color:var(--mut)}
+.loop button{height:34px;padding:0 12px;border-radius:12px;border:1px solid var(--line);background:var(--panel);font-weight:700;font-size:13px;color:var(--ink)}
+.plan{padding:10px 12px;border-radius:14px;background:var(--panel);border:1px solid rgba(255,138,61,.35);display:grid;gap:8px;font-size:14px}
+.plan ol{margin:0;padding-left:20px;color:var(--mut);font-size:13px;max-height:120px;overflow:auto}
+.plan ol li.v{text-decoration:line-through;opacity:.6}
+.plan .row{display:flex;gap:8px}
+.plan .row .btn{height:42px}
+#toast{position:fixed;z-index:9;left:50%;top:calc(var(--top) + 76px);transform:translate(-50%,-20px);opacity:0;transition:.25s;
+  padding:10px 16px;border-radius:14px;background:#2fbf71;color:#08130c;font-weight:700;font-size:14px;pointer-events:none}
+#toast.on{opacity:1;transform:translate(-50%,0)}
+.btn.ic{flex:none;width:46px;padding:0}
+.lnum{width:22px;height:22px;border-radius:50%;background:var(--acc2);color:#111;font:800 13px/22px "Barlow Condensed",sans-serif;text-align:center;border:2px solid #fff}
 
 /* lista */
 .list{overflow-y:auto;flex:1;padding:2px 14px 18px;display:grid;gap:10px;align-content:start;-webkit-overflow-scrolling:touch}
@@ -173,12 +185,26 @@ const rejected = s => /ODPADA|PRYWATNY/.test(s.uwagi || '') || (/^Kandydat/.test
 const km = (a, b) => { const kx = 111.32 * Math.cos(a[0] * Math.PI / 180); return Math.hypot((a[1] - b[1]) * kx, (a[0] - b[0]) * 110.54); };
 const fmt = d => d < 10 ? d.toFixed(1).replace('.', ',') : Math.round(d);
 const nav = s => `https://www.google.com/maps/dir/?api=1&destination=${s.lat},${s.lon}&travelmode=driving`;
+const SITE = location.origin + location.pathname;
+const shareUrl = s => `${SITE}#m=${s.lat.toFixed(5)},${s.lon.toFixed(5)}`;
+async function shareSpot(s) {
+  const url = shareUrl(s), text = `${s.opis} · ${s.score} pkt`;
+  if (navigator.share) { try { await navigator.share({title: 'Spot do driftu', text, url}); return; } catch (e) { if (e.name === 'AbortError') return; } }
+  try { await navigator.clipboard.writeText(`${text}\n${url}`); toast('Link skopiowany – wklej koledze'); }
+  catch (_) { prompt('Skopiuj link:', url); }
+}
+function toast(t) {
+  let el = document.getElementById('toast');
+  if (!el) { el = document.createElement('div'); el.id = 'toast'; document.body.appendChild(el); }
+  el.textContent = t; el.classList.add('on'); clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove('on'), 2200);
+}
 const gpin = s => `https://www.google.com/maps/search/?api=1&query=${s.lat},${s.lon}`;
 const isIOS =/iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const ICON = {
   pin: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12Z"/><circle cx="12" cy="10" r="2.5"/></svg>',
   nav: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 11 21 3l-8 18-2-8-8-2Z"/></svg>',
   eye: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>',
+  share: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/></svg>',
   star: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="m12 2 3 6.5 7 .8-5.2 4.8 1.4 7L12 17.6 5.8 21l1.4-7L2 9.3l7-.8L12 2Z"/></svg>',
 };
 
@@ -200,9 +226,49 @@ const markVisited = s => { if (s && !isVisited(s)) { visited[key(s)] = Date.now(
 // jestem na miejscu: do ~120 m od srodka + polowa rozmiaru placu
 const hereSpot = () => me && shown().map(s => [s, km(me, [s.lat, s.lon])])
   .filter(([s, d]) => d < 0.12 + Math.sqrt(s.pow_m2) / 2000).sort((a, b) => a[1] - b[1]).map(x => x[0])[0];
+/* ---------- petla na wieczor ---------- */
+const STAY_MIN = 15, KMH = 40, ROAD = 1.35; // ~15 min na miejscu, srednio 40 km/h, droga ~1,35x dluzsza niz prosta
+let plan = null; // {keys:[...], t}
+try { plan = JSON.parse(localStorage.getItem('drift_petla') || 'null'); } catch (_) {}
+if (plan && Date.now() - plan.t > TRASA_H * 3600e3) plan = null;
+const savePlan = () => { try { localStorage.setItem('drift_petla', JSON.stringify(plan)); } catch (_) {} };
+const planSpots = () => plan ? plan.keys.map(k => DATA.find(s => key(s) === k)).filter(Boolean) : [];
+const driveMin = (a, b) => km(a, b) * ROAD / KMH * 60;
+function makePlan(hours) {
+  // zachlannie: zawsze najblizsze nieodwiedzone, dopoki miesci sie w czasie; potem 2-opt skraca kolejnosc
+  const pool = shown().filter(s => !isVisited(s));
+  let pos = me, t = 0, out = [];
+  while (pool.length) {
+    pool.sort((a, b) => km(pos, [a.lat, a.lon]) - km(pos, [b.lat, b.lon]));
+    const s = pool[0], dt = driveMin(pos, [s.lat, s.lon]) + STAY_MIN;
+    if (t + dt > hours * 60 && out.length >= 2) break;
+    out.push(pool.shift()); t += dt; pos = [s.lat, s.lon];
+    if (out.length >= 9) break; // Google Maps: max ~10 punktow w trasie
+  }
+  const len = r => r.reduce((a, s, i) => a + km(i ? [r[i - 1].lat, r[i - 1].lon] : me, [s.lat, s.lon]), 0);
+  for (let imp = true; imp;) {
+    imp = false;
+    for (let i = 0; i < out.length - 1; i++) for (let j = i + 1; j < out.length; j++) {
+      const r = out.slice(0, i).concat(out.slice(i, j + 1).reverse(), out.slice(j + 1));
+      if (len(r) < len(out) - 0.01) { out = r; imp = true; }
+    }
+  }
+  plan = {keys: out.map(key), t: Date.now()}; savePlan();
+}
+const planMin = sp => { let pos = me, t = 0; for (const s of sp) { t += driveMin(pos, [s.lat, s.lon]) + STAY_MIN; pos = [s.lat, s.lon]; } return t; };
+const planUrl = sp => 'https://www.google.com/maps/dir/' + [me, ...sp.map(s => [s.lat, s.lon])].map(p => p[0].toFixed(6) + ',' + p[1].toFixed(6)).join('/');
+let planLayer = null;
+function drawPlan() {
+  if (planLayer) { map.removeLayer(planLayer); planLayer = null; }
+  const sp = planSpots(); if (!sp.length || !me) return;
+  planLayer = L.layerGroup([L.polyline([me, ...sp.map(s => [s.lat, s.lon])], {color: '#ff8a3d', weight: 4, dashArray: '8 8', interactive: false}),
+    ...sp.map((s, i) => L.marker([s.lat, s.lon], {interactive: false, zIndexOffset: 3000,
+      icon: L.divIcon({className: '', iconSize: [22, 22], iconAnchor: [-6, 30], html: `<div class="lnum">${i + 1}</div>`})}))]).addTo(map);
+}
+
 let cel = localStorage.getItem('drift_cel') || ''; // miejsce, do ktorego aktualnie jedziesz
 const setCel = s => { cel = s ? key(s) : ''; try { localStorage.setItem('drift_cel', cel); } catch (_) {} };
-const nextSpot = () => me && shown().filter(s => !isVisited(s)).sort((a, b) => km(me, [a.lat, a.lon]) - km(me, [b.lat, b.lon]))[0];
+const nextSpot = () => me && (planSpots().find(s => !isVisited(s)) || null) || me && shown().filter(s => !isVisited(s)).sort((a, b) => km(me, [a.lat, a.lon]) - km(me, [b.lat, b.lon]))[0];
 let acc = 0, accCircle = null;
 let DATA = [], me = null, meMarker = null, sel = null, layers = {}, follow = true, watching = false;
 let minScore = 50, sortBy = 'me', gpsState = 'idle'; // idle | asking | ok | denied | error | unsupported
@@ -211,7 +277,7 @@ let minScore = 50, sortBy = 'me', gpsState = 'idle'; // idle | asking | ok | den
 function popup(s) {
   return `<b>${s.score} pkt</b> · ${esc(s.opis)}<br>${s.pow_m2.toLocaleString('pl')} m² · ${esc(s.nawierzchnia)}<br>
     Pusto: ${esc(s.kiedy)}${me ? `<br><b>${fmt(km(me, [s.lat, s.lon]))} km od Ciebie</b>` : ''}<br>
-    <a href="${nav(s)}" target="_blank" rel="noopener">Nawiguj</a> · <a href="${gpin(s)}" target="_blank" rel="noopener">Google Maps</a>`;
+    <a href="${nav(s)}" target="_blank" rel="noopener">Nawiguj</a> · <a href="${gpin(s)}" target="_blank" rel="noopener">Google Maps</a> · <a href="${shareUrl(s)}" data-popshare="${s.nr}">Wyślij</a>`;
 }
 function pinIcon(s) {
   const z = s.nr === sel ? 42 : 34;
@@ -256,7 +322,8 @@ function render() {
     <div class="tags">${tags(s)}</div>
     <div class="acts"><a class="btn go" href="${nav(s)}" target="_blank" rel="noopener">${ICON.nav}Nawiguj</a>
       <button class="btn" type="button" data-show="${s.nr}">${ICON.eye}Pokaż</button>
-      <a class="btn" href="${gpin(s)}" target="_blank" rel="noopener">${ICON.pin}Google Maps</a></div></article>`).join('')
+      <a class="btn" href="${gpin(s)}" target="_blank" rel="noopener">${ICON.pin}Google Maps</a>
+      <button class="btn ic" type="button" data-share="${s.nr}" aria-label="Wyślij koledze" title="Wyślij koledze">${ICON.share}</button></div></article>`).join('')
     || '<div class="empty">Brak miejsc – wybierz niższe minimum punktów.</div>';
 }
 function pick(nr, fly) {
@@ -286,6 +353,7 @@ function gpsBox() {
       ${nx ? `<a class="btn go big" id="gonext" data-nr="${nx.nr}" href="${nav(nx)}" target="_blank" rel="noopener">${ICON.nav}
         <span>${target ? 'Jedziesz do – nawiguj dalej' : here ? 'Prowadź do następnego' : 'Prowadź do najbliższego'}<small>${esc(nx.opis)} · ${nx.score} pkt · ${fmt(km(me, [nx.lat, nx.lon]))} km</small></span></a>`
         : `<div class="near"><span class="dot"></span><span>Wszystkie miejsca ${minScore}+ już odwiedzone – zmień minimum albo wyczyść trasę.</span></div>`}
+      ${planBox()}
       ${target ? `<div class="sub"><span>Nie chcesz tam?</span><button type="button" id="skip">Pomiń – pokaż następne</button></div>` : ''}
       ${nv ? `<div class="sub"><span>Odwiedzone na tej trasie: ${nv}</span><button type="button" id="trasareset">Wyczyść trasę</button></div>` : ''}
     </div>` + warn;
@@ -311,6 +379,15 @@ function gpsBox() {
     <p><b>${asking ? 'Szukam Cię…' : err ? 'Nie złapało GPS' : 'Pokaż spoty najbliżej mnie'}</b>${asking ? 'Zezwól na lokalizację, jeśli telefon zapyta.' : err ? 'Wyjdź na zewnątrz albo spróbuj jeszcze raz.' : 'Dotknij, żeby włączyć lokalizację.'}</p>
     ${asking ? '' : `<button type="button" id="gpsgo">${err ? 'Ponów' : 'Włącz GPS'}</button>`}</div>`;
 }
+function planBox() {
+  const sp = planSpots();
+  if (!sp.length) return `<div class="loop"><span>Pętla na wieczór:</span><button type="button" data-loop="1">~1 h</button><button type="button" data-loop="2">~2 h</button><button type="button" data-loop="3">~3 h</button></div>`;
+  const left = sp.filter(s => !isVisited(s) || key(s) === cel);
+  return `<div class="plan"><b>Pętla: ${sp.length} miejsc · ~${fmt(planMin(sp) / 60)} h</b>
+    <ol>${sp.map(s => `<li class="${isVisited(s) && key(s) !== cel ? 'v' : ''}">${esc(s.opis.replace(/ - ".*/, ''))} · ${s.score} pkt</li>`).join('')}</ol>
+    <div class="row">${left.length ? `<a class="btn go" id="planopen" href="${planUrl(left)}" target="_blank" rel="noopener">${ICON.nav}Cała pętla w Google Maps</a>` : '<span>Pętla zaliczona 💪</span>'}
+    <button class="btn" type="button" id="plancancel">Anuluj</button></div></div>`;
+}
 function onPos(p) {
   const first = !me;
   me = [p.coords.latitude, p.coords.longitude];
@@ -322,7 +399,7 @@ function onPos(p) {
   if (!accCircle) accCircle = L.circle(me, {radius: acc, color: '#4c9bff', weight: 1, fillOpacity: .08, interactive: false}).addTo(map);
   else accCircle.setLatLng(me).setRadius(acc);
   if (first) { sortBy = 'me'; setChips(); if (follow) map.setView(me, 13); }
-  gpsBox(); render();
+  gpsBox(); render(); drawPlan();
 }
 function onErr(e) {
   gpsState = !navigator.geolocation ? 'unsupported' : (e && e.code === 1 ? 'denied' : 'error');
@@ -357,9 +434,13 @@ $('gpsbox').addEventListener('click', e => {
   // cel tez od razu odhaczony - nawet jak GPS nie zlapie dojazdu, nie wroci jako "nastepny"
   if (g) { const t = DATA.find(s => s.nr === +g.dataset.nr); markVisited(t); setCel(t); setTimeout(() => { gpsBox(); render(); }, 300); }
   if (e.target.closest('#skip')) { setCel(null); gpsBox(); }
+  const lp = e.target.closest('[data-loop]');
+  if (lp) { makePlan(+lp.dataset.loop); setCel(null); drawPlan(); gpsBox(); render(); if (planLayer) map.fitBounds(L.featureGroup(planLayer.getLayers()).getBounds().extend(me), {padding: [40, 40]}); }
+  if (e.target.closest('#plancancel')) { plan = null; savePlan(); drawPlan(); gpsBox(); }
   if (e.target.closest('#trasareset') && confirm('Wyczyścić odwiedzone miejsca z tej trasy?')) { visited = {}; saveVisited(); setCel(null); gpsBox(); render(); }
 });
 $('list').addEventListener('click', e => {
+  const sh = e.target.closest('[data-share]'); if (sh) return shareSpot(DATA.find(s => s.nr === +sh.dataset.share));
   const b = e.target.closest('[data-show]'); if (b) { pick(+b.dataset.show, true); document.body.classList.remove('full'); }
 });
 $('loc').addEventListener('click', () => { follow = true; if (me) map.flyTo(me, 15); else startGPS(); });
@@ -375,11 +456,28 @@ $('grab').addEventListener('click', () => {
   setTimeout(() => map.invalidateSize(), 320);
 });
 map.on('dragstart', () => { follow = false; });
+map.on('popupopen', e => {
+  const a = e.popup.getElement().querySelector('[data-popshare]');
+  if (a) a.addEventListener('click', ev => { ev.preventDefault(); shareSpot(DATA.find(s => s.nr === +a.dataset.popshare)); });
+});
 
+// link od kolegi: #m=lat,lon -> pokaz to miejsce
+function openHash() {
+  const m = location.hash.match(/m=(-?[\d.]+),(-?[\d.]+)/);
+  if (!m || !DATA.length) return;
+  const s = DATA.find(x => key(x) === (+m[1]).toFixed(5) + ',' + (+m[2]).toFixed(5));
+  if (s) {
+    if (s.score < minScore) { minScore = [0, 40, 50, 60].filter(v => v <= s.score).pop(); setChips(); drawLayers(); }
+    follow = false; document.body.classList.remove('full'); pick(s.nr, true); toast('Miejsce od kolegi 👇');
+  } else toast('Tego miejsca już nie ma na liście');
+  history.replaceState(null, '', SITE);
+}
+window.addEventListener('hashchange', openHash);
 /* ---------- start ---------- */
 gpsBox(); setChips();
 fetch('spoty.json').then(r => r.json()).then(async d => {
   DATA = d; drawLayers(); render(); gpsBox();
+  openHash();
   if (!navigator.geolocation) return onErr();
   // jesli zgoda juz jest – wlacz od razu; inaczej czekaj na dotkniecie przycisku
   let state = 'prompt';

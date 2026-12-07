@@ -71,6 +71,16 @@ body.mini{--sheet:150px}
 .near{display:flex;gap:10px;align-items:center;padding:10px 14px;border-radius:14px;background:var(--panel);font-size:14px}
 .near .dot{width:10px;height:10px;border-radius:50%;background:#4c9bff;box-shadow:0 0 0 5px rgba(76,155,255,.2);flex:none}
 .near b{color:var(--ink)}
+/* trasa: prowadz do najblizszego / nastepnego */
+.route{display:grid;gap:8px}
+.route .here{display:flex;gap:10px;align-items:center;padding:10px 14px;border-radius:14px;background:rgba(47,191,113,.13);
+  border:1px solid rgba(47,191,113,.35);font-size:14px}
+.route .here b{color:#5fd897}
+.btn.big{height:56px;font-size:16px;flex:none;width:100%;border-radius:16px;white-space:normal;line-height:1.15;text-align:left;padding:0 16px;justify-content:flex-start}
+.btn.big small{display:block;font-weight:500;font-size:13px;opacity:.9}
+.route .sub{display:flex;justify-content:space-between;align-items:center;font-size:13px;color:var(--mut);padding:0 4px}
+.route .sub button{border:0;background:none;color:var(--acc2);font-weight:700;padding:4px 0}
+.tag.done{background:rgba(76,155,255,.15);color:#7db6ff}
 
 /* lista */
 .list{overflow-y:auto;flex:1;padding:2px 14px 18px;display:grid;gap:10px;align-content:start;-webkit-overflow-scrolling:touch}
@@ -178,6 +188,21 @@ const map = L.map('map', {layers: [sat], zoomControl: false, attributionControl:
 let onSat = true;
 
 const LUBLIN = [51.2465, 22.5684];
+/* ---------- trasa: odwiedzone miejsca (zeby nie krecic sie w kolko miedzy dwoma) ---------- */
+const TRASA_KEY = 'drift_trasa_v1', TRASA_H = 12; // po 12 h trasa sama sie czysci
+const key = s => s.lat.toFixed(5) + ',' + s.lon.toFixed(5);
+let visited = {};
+try { visited = JSON.parse(localStorage.getItem(TRASA_KEY) || '{}'); } catch (_) {}
+for (const k in visited) if (Date.now() - visited[k] > TRASA_H * 3600e3) delete visited[k];
+const saveVisited = () => { try { localStorage.setItem(TRASA_KEY, JSON.stringify(visited)); } catch (_) {} };
+const isVisited = s => key(s) in visited;
+const markVisited = s => { if (s && !isVisited(s)) { visited[key(s)] = Date.now(); saveVisited(); } };
+// jestem na miejscu: do ~120 m od srodka + polowa rozmiaru placu
+const hereSpot = () => me && shown().map(s => [s, km(me, [s.lat, s.lon])])
+  .filter(([s, d]) => d < 0.12 + Math.sqrt(s.pow_m2) / 2000).sort((a, b) => a[1] - b[1]).map(x => x[0])[0];
+let cel = localStorage.getItem('drift_cel') || ''; // miejsce, do ktorego aktualnie jedziesz
+const setCel = s => { cel = s ? key(s) : ''; try { localStorage.setItem('drift_cel', cel); } catch (_) {} };
+const nextSpot = () => me && shown().filter(s => !isVisited(s)).sort((a, b) => km(me, [a.lat, a.lon]) - km(me, [b.lat, b.lon]))[0];
 let acc = 0, accCircle = null;
 let DATA = [], me = null, meMarker = null, sel = null, layers = {}, follow = true, watching = false;
 let minScore = 50, sortBy = 'me', gpsState = 'idle'; // idle | asking | ok | denied | error | unsupported
@@ -215,6 +240,7 @@ function tags(s) {
   if (/asfalt|beton|kostk|twarda/.test(n)) out.push(['good', esc(s.nawierzchnia.replace(/\s*\(.*\)/, ''))]);
   else if (/grunt|żwir|nieużyt|trawa/.test(n)) out.push(['warn', esc(s.nawierzchnia.replace(/\s*\(.*\)/, ''))]);
   else out.push(['', 'nawierzchnia ?']);
+  if (isVisited(s)) out.push(['done', 'odwiedzone']);
   if (s.kiedy) out.push(['', 'pusto: ' + esc(s.kiedy)]);
   for (const u of String(s.uwagi || '').split(/,\s*(?![^„"]*[”"])/).filter(Boolean).slice(0, 3)) out.push([/las|opuszcz|super/.test(u) ? 'good' : 'warn', esc(u)]);
   return out.map(([c, t]) => `<span class="tag ${c}">${t}</span>`).join('');
@@ -245,12 +271,24 @@ const GPS_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" str
 function gpsBox() {
   const box = $('gpsbox');
   if (gpsState === 'ok' && me) {
-    const best = DATA.filter(s => s.score >= 55 && !rejected(s)).sort((a, b) => km(me, [a.lat, a.lon]) - km(me, [b.lat, b.lon]))[0];
+    const here = hereSpot();
+    if (here) markVisited(here); // dojechales - to miejsce nie wroci jako "nastepne"
+    if (here && key(here) === cel) setCel(null); // dojechales do celu
+    const target = cel && !here ? DATA.find(s => key(s) === cel) : null;
+    const nx = target || nextSpot();
+    const nv = Object.keys(visited).length;
     const far = km(me, LUBLIN) > 60;
     const rough = acc > 1000;
     const warn = far || rough ? `<p class="help" style="margin:8px 2px 0">⚠️ ${rough ? `Lokalizacja przybliżona (±${fmt(acc / 1000)} km) – to urządzenie nie ma GPS i zgaduje po internecie/Wi-Fi.` : ''}
       ${far ? `Wychodzi ${fmt(km(me, LUBLIN))} km od Lublina.` : ''} Na telefonie z GPS będzie dokładnie.</p>` : '';
-    box.innerHTML = (best ? `<div class="near"><span class="dot"></span><span>Najbliższe dobre (55+): <b>${esc(best.opis)}</b> · ${fmt(km(me, [best.lat, best.lon]))} km</span></div>` : '') + warn;
+    box.innerHTML = `<div class="route">
+      ${here ? `<div class="here"><span>📍</span><span>Jesteś na: <b>${esc(here.opis)}</b> (${here.score} pkt)</span></div>` : ''}
+      ${nx ? `<a class="btn go big" id="gonext" data-nr="${nx.nr}" href="${nav(nx)}" target="_blank" rel="noopener">${ICON.nav}
+        <span>${target ? 'Jedziesz do – nawiguj dalej' : here ? 'Prowadź do następnego' : 'Prowadź do najbliższego'}<small>${esc(nx.opis)} · ${nx.score} pkt · ${fmt(km(me, [nx.lat, nx.lon]))} km</small></span></a>`
+        : `<div class="near"><span class="dot"></span><span>Wszystkie miejsca ${minScore}+ już odwiedzone – zmień minimum albo wyczyść trasę.</span></div>`}
+      ${target ? `<div class="sub"><span>Nie chcesz tam?</span><button type="button" id="skip">Pomiń – pokaż następne</button></div>` : ''}
+      ${nv ? `<div class="sub"><span>Odwiedzone na tej trasie: ${nv}</span><button type="button" id="trasareset">Wyczyść trasę</button></div>` : ''}
+    </div>` + warn;
     return;
   }
   if (gpsState === 'denied') {
@@ -309,11 +347,18 @@ function setChips() {
 }
 $('chips').addEventListener('click', e => {
   const c = e.target.closest('.chip'); if (!c) return;
-  if (c.dataset.min != null) { minScore = +c.dataset.min; drawLayers(); }
+  if (c.dataset.min != null) { minScore = +c.dataset.min; drawLayers(); gpsBox(); }
   if (c.dataset.sort) { sortBy = c.dataset.sort; if (sortBy === 'me' && !me) startGPS(); }
   setChips(); render();
 });
-$('gpsbox').addEventListener('click', e => { if (e.target.closest('#gpsgo')) startGPS(); });
+$('gpsbox').addEventListener('click', e => {
+  if (e.target.closest('#gpsgo')) startGPS();
+  const g = e.target.closest('#gonext');
+  // cel tez od razu odhaczony - nawet jak GPS nie zlapie dojazdu, nie wroci jako "nastepny"
+  if (g) { const t = DATA.find(s => s.nr === +g.dataset.nr); markVisited(t); setCel(t); setTimeout(() => { gpsBox(); render(); }, 300); }
+  if (e.target.closest('#skip')) { setCel(null); gpsBox(); }
+  if (e.target.closest('#trasareset') && confirm('Wyczyścić odwiedzone miejsca z tej trasy?')) { visited = {}; saveVisited(); setCel(null); gpsBox(); render(); }
+});
 $('list').addEventListener('click', e => {
   const b = e.target.closest('[data-show]'); if (b) { pick(+b.dataset.show, true); document.body.classList.remove('full'); }
 });

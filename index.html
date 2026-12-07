@@ -3,50 +3,155 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#131518">
+<meta name="theme-color" content="#0e1013">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Spoty drift">
-<title>Spoty do driftu · GPS</title>
+<title>Spoty do driftu · Lublin</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700&family=Barlow:wght@400;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Barlow:wght@400;500;600;700&display=swap">
 <style>
-:root{--bg:#131518;--panel:#1c1f23;--ink:#eef0f2;--mut:#9aa1a9;--line:#2d3137;--acc:#ff4b3a}
-*{box-sizing:border-box;min-width:0}
-html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1.45 Barlow,system-ui,sans-serif}
-#map{position:fixed;inset:0;bottom:42vh;z-index:1}
-#sheet{position:fixed;left:0;right:0;bottom:0;height:42vh;background:var(--bg);z-index:2;display:flex;flex-direction:column;border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
-.bar{display:flex;gap:8px;align-items:center;padding:10px 12px;border-bottom:1px solid var(--line);flex-wrap:wrap}
-.bar h1{font:700 20px "Barlow Condensed",sans-serif;margin:0;flex:1}
-.bar select{font:15px Barlow,sans-serif;min-height:40px;border-radius:10px;border:1.5px solid var(--line);background:var(--panel);color:var(--ink);padding:0 8px}
-.st{font-size:13px;color:var(--mut);padding:6px 12px 0}
-.list{overflow-y:auto;flex:1;padding:8px 12px 16px;display:grid;gap:8px;align-content:start}
-.it{background:var(--panel);border-radius:12px;padding:10px 12px;display:grid;grid-template-columns:44px minmax(0,1fr);gap:4px 10px;border:2px solid transparent}
-.it.sel{border-color:var(--acc)}
-.b{width:44px;height:44px;border-radius:9px;display:grid;place-items:center;font:700 20px "Barlow Condensed",sans-serif;color:#111}
-.t{font-weight:600;line-height:1.25}.t small{display:block;color:var(--mut);font-weight:400;font-size:13px}
-.d{color:var(--acc);font-weight:600}
-.w{grid-column:1/-1;font-size:13px;color:var(--mut)}
-.acts{grid-column:1/-1;display:flex;gap:6px;flex-wrap:wrap;margin-top:4px}
-.btn{flex:1;display:inline-flex;align-items:center;justify-content:center;min-height:42px;padding:0 10px;border-radius:10px;border:1.5px solid var(--line);color:var(--ink);text-decoration:none;font-weight:600;font-size:14px;white-space:nowrap;background:transparent}
-.btn.go{background:var(--acc);border-color:var(--acc);color:#fff;flex:1.6}
-.loc{position:fixed;right:12px;bottom:calc(42vh + 12px);z-index:3;width:48px;height:48px;border-radius:24px;border:0;background:var(--panel);color:var(--ink);font-size:22px;box-shadow:0 2px 8px #0008}
-.me-dot{width:16px;height:16px;border-radius:50%;background:#3b82f6;border:3px solid #fff;box-shadow:0 0 0 6px #3b82f655}
-.leaflet-popup-content{font:14px/1.4 Barlow,sans-serif}
-@media(min-width:900px){#map{bottom:0;right:420px}#sheet{left:auto;width:420px;height:100%;top:0;border-top:0;border-left:1px solid var(--line)}.loc{bottom:24px;right:444px}}
+:root{
+  --bg:#0e1013;--panel:#171a1f;--panel2:#1f2329;--ink:#f2f4f6;--mut:#8d95a0;--line:#2a2f36;
+  --acc:#ff4b3a;--acc2:#ff8a3d;--ok:#2fbf71;--mid:#f2c230;--low:#f2862e;--bad:#c0634f;
+  --sheet:46vh;--top:env(safe-area-inset-top);--bot:env(safe-area-inset-bottom);
+}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1.45 Barlow,system-ui,sans-serif;overflow:hidden}
+button{font:inherit;color:inherit;cursor:pointer}
+#map{position:fixed;inset:0;z-index:1;background:#0b0c0e}
+
+/* gorny pasek */
+.top{position:fixed;z-index:4;top:calc(var(--top) + 10px);left:12px;right:12px;display:flex;align-items:center;gap:10px;
+  padding:9px 14px;border-radius:16px;background:rgba(14,16,19,.78);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+  border:1px solid rgba(255,255,255,.07);box-shadow:0 6px 24px rgba(0,0,0,.45)}
+.logo{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;background:linear-gradient(135deg,var(--acc),var(--acc2));
+  font:800 17px "Barlow Condensed",sans-serif;color:#fff;letter-spacing:.5px;flex:none}
+.top h1{margin:0;font:800 20px/1 "Barlow Condensed",sans-serif;letter-spacing:.6px;text-transform:uppercase}
+.top h1 small{display:block;font:500 12px Barlow,sans-serif;color:var(--mut);letter-spacing:0;text-transform:none;margin-top:3px}
+.top .grow{flex:1}
+
+/* plywajace przyciski mapy */
+.fabs{position:fixed;z-index:4;right:12px;bottom:calc(var(--sheet) + 14px);display:grid;gap:10px;transition:bottom .3s ease}
+.fab{width:50px;height:50px;border-radius:16px;border:1px solid rgba(255,255,255,.08);background:rgba(23,26,31,.9);
+  backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);display:grid;place-items:center;box-shadow:0 6px 18px rgba(0,0,0,.45)}
+.fab svg{width:22px;height:22px}
+.fab.on{color:#4c9bff}
+
+/* dolny panel */
+#sheet{position:fixed;z-index:3;left:0;right:0;bottom:0;height:var(--sheet);display:flex;flex-direction:column;
+  background:var(--bg);border-radius:22px 22px 0 0;box-shadow:0 -10px 34px rgba(0,0,0,.55);
+  padding-bottom:var(--bot);transition:height .3s ease}
+body.full{--sheet:82vh}
+body.mini{--sheet:150px}
+.grab{padding:9px 0 4px;display:grid;place-items:center;border:0;background:none;width:100%}
+.grab i{width:44px;height:5px;border-radius:3px;background:#3a4048;display:block}
+.head{padding:4px 14px 10px;display:grid;gap:10px}
+.chips{display:flex;gap:7px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:none;height:36px;padding:0 14px;border-radius:18px;border:1px solid var(--line);background:var(--panel);
+  font:600 14px Barlow,sans-serif;color:var(--mut);display:inline-flex;align-items:center;gap:6px}
+.chip.on{background:var(--ink);border-color:var(--ink);color:#111}
+.sep{width:1px;flex:none;background:var(--line);margin:6px 2px}
+
+/* baner GPS */
+.gps{display:flex;gap:12px;align-items:center;padding:12px 14px;border-radius:16px;
+  background:linear-gradient(135deg,rgba(76,155,255,.16),rgba(76,155,255,.05));border:1px solid rgba(76,155,255,.35)}
+.gps .ic{width:40px;height:40px;border-radius:12px;background:#4c9bff;display:grid;place-items:center;flex:none;color:#fff}
+.gps .ic svg{width:22px;height:22px}
+.gps p{margin:0;flex:1;font-size:14px;line-height:1.3}
+.gps p b{display:block;font-size:15px}
+.gps button{flex:none;height:40px;padding:0 16px;border-radius:12px;border:0;background:#4c9bff;color:#fff;font-weight:700}
+.gps.err{background:linear-gradient(135deg,rgba(255,75,58,.16),rgba(255,75,58,.05));border-color:rgba(255,75,58,.4)}
+.gps.err .ic{background:var(--acc)}
+.gps.err button{background:var(--acc)}
+.help{font-size:13px;color:var(--mut);margin:6px 0 0;line-height:1.4}
+.help b{color:var(--ink)}
+.near{display:flex;gap:10px;align-items:center;padding:10px 14px;border-radius:14px;background:var(--panel);font-size:14px}
+.near .dot{width:10px;height:10px;border-radius:50%;background:#4c9bff;box-shadow:0 0 0 5px rgba(76,155,255,.2);flex:none}
+.near b{color:var(--ink)}
+
+/* lista */
+.list{overflow-y:auto;flex:1;padding:2px 14px 18px;display:grid;gap:10px;align-content:start;-webkit-overflow-scrolling:touch}
+.it{background:var(--panel);border-radius:18px;padding:12px;display:grid;grid-template-columns:52px minmax(0,1fr);gap:8px 12px;
+  border:1.5px solid transparent;transition:border-color .2s,background .2s}
+.it.sel{border-color:var(--acc);background:var(--panel2)}
+.sc{width:52px;height:52px;border-radius:16px;display:grid;place-items:center;align-content:center;color:#111;line-height:1}
+.sc b{font:800 23px "Barlow Condensed",sans-serif}
+.sc span{font:700 9px Barlow,sans-serif;letter-spacing:.6px;opacity:.75}
+.t{font-weight:700;font-size:16px;line-height:1.25;align-self:center}
+.meta{display:flex;flex-wrap:wrap;gap:4px 10px;margin-top:5px;font:500 13px Barlow,sans-serif;color:var(--mut)}
+.meta .km{color:#4c9bff;font-weight:700}
+.tags{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px}
+.tag{font-size:12px;font-weight:600;padding:3px 9px;border-radius:9px;background:#262b32;color:#c4cad2}
+.tag.warn{background:rgba(242,134,46,.15);color:#f5a35c}
+.tag.good{background:rgba(47,191,113,.15);color:#5fd897}
+.acts{grid-column:1/-1;display:flex;gap:8px}
+.btn{flex:1;display:inline-flex;align-items:center;justify-content:center;gap:6px;height:44px;padding:0 10px;border-radius:13px;
+  border:1px solid var(--line);background:var(--panel2);color:var(--ink);text-decoration:none;font-weight:700;font-size:14px;white-space:nowrap}
+.btn svg{width:17px;height:17px}
+.btn.go{flex:1.7;border:0;background:linear-gradient(135deg,var(--acc),var(--acc2));color:#fff;box-shadow:0 4px 14px rgba(255,75,58,.3)}
+.empty{text-align:center;color:var(--mut);padding:30px 10px;font-size:14px}
+
+/* mapa */
+.me-dot{width:18px;height:18px;border-radius:50%;background:#4c9bff;border:3px solid #fff;box-shadow:0 0 0 8px rgba(76,155,255,.25),0 2px 6px rgba(0,0,0,.5)}
+.pin{display:grid;place-items:center;width:34px;height:34px;border-radius:50% 50% 50% 4px;transform:rotate(-45deg);
+  border:2px solid #fff;box-shadow:0 3px 10px rgba(0,0,0,.55)}
+.pin b{transform:rotate(45deg);font:800 15px "Barlow Condensed",sans-serif;color:#111}
+.pin.sel{width:42px;height:42px;border-color:var(--acc);box-shadow:0 0 0 4px rgba(255,75,58,.35),0 3px 10px rgba(0,0,0,.55)}
+.leaflet-popup-content-wrapper{background:var(--panel);color:var(--ink);border-radius:14px}
+.leaflet-popup-tip{background:var(--panel)}
+.leaflet-popup-content{font:14px/1.4 Barlow,sans-serif;margin:12px 14px}
+.leaflet-popup-content a{color:var(--acc2);font-weight:700}
+.leaflet-container a.leaflet-popup-close-button{color:var(--mut)}
+.leaflet-control-attribution{background:rgba(14,16,19,.6)!important;color:#777!important;font-size:10px}
+.leaflet-control-attribution a{color:#999!important}
+
+@media(min-width:900px){
+  #sheet{left:auto;top:0;width:430px;height:100%;border-radius:0;box-shadow:-10px 0 34px rgba(0,0,0,.5)}
+  .grab{display:none}
+  .top{right:446px}
+  .fabs{bottom:24px;right:446px}
+  .head{padding-top:16px}
+}
 </style>
 </head>
 <body>
 <div id="map"></div>
-<button class="loc" id="loc" title="Pokaż mnie" aria-label="Pokaż moją lokalizację">◎</button>
-<div id="sheet">
-  <div class="bar">
-    <h1>Spoty do driftu</h1>
-    <select id="min" aria-label="Minimum punktów"><option value="0">wszystkie</option><option value="40">40+ pkt</option><option value="50" selected>50+ pkt</option><option value="60">60+ pkt</option></select>
-    <select id="sort" aria-label="Sortowanie"><option value="me">najbliżej</option><option value="score">punkty</option></select>
-  </div>
-  <div class="st" id="st">Szukam Twojej lokalizacji…</div>
-  <div class="list" id="list"></div>
+
+<header class="top">
+  <div class="logo">SD</div>
+  <h1>Spoty do driftu<small id="cnt">Lublin i okolice</small></h1>
+  <div class="grow"></div>
+</header>
+
+<div class="fabs">
+  <button class="fab" id="layer" aria-label="Zmień podkład mapy" title="Satelita / mapa">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 2 8l10 5 10-5-10-5Z"/><path d="m2 13 10 5 10-5"/></svg>
+  </button>
+  <button class="fab" id="loc" aria-label="Pokaż moją lokalizację" title="Moja lokalizacja">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>
+  </button>
 </div>
+
+<section id="sheet">
+  <button class="grab" id="grab" aria-label="Rozwiń / zwiń listę"><i></i></button>
+  <div class="head">
+    <div id="gpsbox"></div>
+    <div class="chips" id="chips">
+      <button class="chip" data-min="0">Wszystkie</button>
+      <button class="chip" data-min="40">40+</button>
+      <button class="chip on" data-min="50">50+</button>
+      <button class="chip" data-min="60">60+</button>
+      <span class="sep"></span>
+      <button class="chip on" data-sort="me">Najbliżej</button>
+      <button class="chip" data-sort="score">Najlepsze</button>
+    </div>
+  </div>
+  <div class="list" id="list"></div>
+</section>
+
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 {
@@ -54,83 +159,181 @@ const CLAUDE_URL = 'https://claude.ai/artifact/VwN4ikcG3FEpt65NPxesqr';
 const $ = id => document.getElementById(id);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const col = s => s >= 60 ? '#2fbf71' : s >= 50 ? '#f2c230' : s >= 40 ? '#f2862e' : '#c0634f';
-const rejected = s => /ODPADA|PRYWATNY/.test(s.uwagi);
+const rejected = s => /ODPADA|PRYWATNY/.test(s.uwagi || '');
 const km = (a, b) => { const kx = 111.32 * Math.cos(a[0] * Math.PI / 180); return Math.hypot((a[1] - b[1]) * kx, (a[0] - b[0]) * 110.54); };
 const fmt = d => d < 10 ? d.toFixed(1).replace('.', ',') : Math.round(d);
 const nav = s => `https://www.google.com/maps/dir/?api=1&destination=${s.lat},${s.lon}&travelmode=driving`;
+const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const ICON = {
+  pin: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12Z"/><circle cx="12" cy="10" r="2.5"/></svg>',
+  nav: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 11 21 3l-8 18-2-8-8-2Z"/></svg>',
+  eye: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>',
+  star: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="m12 2 3 6.5 7 .8-5.2 4.8 1.4 7L12 17.6 5.8 21l1.4-7L2 9.3l7-.8L12 2Z"/></svg>',
+};
 
 const sat = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {maxZoom: 19, attribution: 'Esri'});
 const osm = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom: 19, attribution: '© OpenStreetMap'});
-const map = L.map('map', {layers: [sat], zoomControl: false}).setView([51.2465, 22.5684], 11);
-L.control.layers({'Satelita': sat, 'Mapa': osm}, null, {position: 'topleft'}).addTo(map);
+const map = L.map('map', {layers: [sat], zoomControl: false, attributionControl: true}).setView([51.2465, 22.5684], 11);
+let onSat = true;
 
-let DATA = [], me = null, meMarker = null, sel = null, layers = {}, follow = true;
+let DATA = [], me = null, meMarker = null, sel = null, layers = {}, follow = true, watching = false;
+let minScore = 50, sortBy = 'me', gpsState = 'idle'; // idle | asking | ok | denied | error | unsupported
 
+/* ---------- mapa ---------- */
 function popup(s) {
   return `<b>${s.score} pkt</b> · ${esc(s.opis)}<br>${s.pow_m2.toLocaleString('pl')} m² · ${esc(s.nawierzchnia)}<br>
     Pusto: ${esc(s.kiedy)}${me ? `<br><b>${fmt(km(me, [s.lat, s.lon]))} km od Ciebie</b>` : ''}<br>
     <a href="${nav(s)}" target="_blank" rel="noopener">Nawiguj</a> · <a href="${CLAUDE_URL}" target="_blank" rel="noopener">Oceń w Claude</a>`;
 }
-
+function pinIcon(s) {
+  const z = s.nr === sel ? 42 : 34;
+  return L.divIcon({className: '', iconSize: [z, z], iconAnchor: [z / 2, z], popupAnchor: [0, -z],
+    html: `<div class="pin${s.nr === sel ? ' sel' : ''}" style="background:${col(s.score)}"><b>${s.score}</b></div>`});
+}
 function drawLayers() {
-  for (const k in layers) map.removeLayer(layers[k]);
+  for (const k in layers) { map.removeLayer(layers[k].poly); map.removeLayer(layers[k].pin); }
   layers = {};
   for (const s of shown()) {
-    const g = L.polygon(s.o, {color: col(s.score), weight: 2, fillOpacity: .3}).bindPopup(() => popup(s));
-    g.on('click', () => pick(s.nr, false));
-    layers[s.nr] = g.addTo(map);
+    const poly = L.polygon(s.o, {color: col(s.score), weight: 2, fillOpacity: .28}).bindPopup(() => popup(s));
+    const pin = L.marker([s.lat, s.lon], {icon: pinIcon(s), zIndexOffset: s.score * 5}).bindPopup(() => popup(s));
+    poly.on('click', () => pick(s.nr, false));
+    pin.on('click', () => pick(s.nr, false));
+    layers[s.nr] = {poly: poly.addTo(map), pin: pin.addTo(map)};
   }
+  $('cnt').textContent = `${shown().length} miejsc · Lublin i okolice`;
 }
-function shown() {
-  const min = +$('min').value;
-  return DATA.filter(s => s.score >= min && !rejected(s));
+function refreshPins() { for (const s of shown()) layers[s.nr] && layers[s.nr].pin.setIcon(pinIcon(s)); }
+
+/* ---------- lista ---------- */
+function shown() { return DATA.filter(s => s.score >= minScore && !rejected(s)); }
+function tags(s) {
+  const out = [];
+  const n = (s.nawierzchnia || '').toLowerCase();
+  if (/asfalt|beton|kostk|twarda/.test(n)) out.push(['good', esc(s.nawierzchnia.replace(/\s*\(.*\)/, ''))]);
+  else if (/grunt|żwir|nieużyt|trawa/.test(n)) out.push(['warn', esc(s.nawierzchnia.replace(/\s*\(.*\)/, ''))]);
+  else out.push(['', 'nawierzchnia ?']);
+  if (s.kiedy) out.push(['', 'pusto: ' + esc(s.kiedy)]);
+  for (const u of String(s.uwagi || '').split(/,\s*(?![^„"]*[”"])/).filter(Boolean).slice(0, 3)) out.push([/las|opuszcz|super/.test(u) ? 'good' : 'warn', esc(u)]);
+  return out.map(([c, t]) => `<span class="tag ${c}">${t}</span>`).join('');
 }
 function render() {
   const list = shown();
-  if ($('sort').value === 'me' && me) list.sort((a, b) => km(me, [a.lat, a.lon]) - km(me, [b.lat, b.lon]));
+  if (sortBy === 'me' && me) list.sort((a, b) => km(me, [a.lat, a.lon]) - km(me, [b.lat, b.lon]));
   else list.sort((a, b) => b.score - a.score);
-  $('list').innerHTML = list.slice(0, 80).map(s => `<div class="it${s.nr === sel ? ' sel' : ''}" data-nr="${s.nr}">
-    <div class="b" style="background:${col(s.score)}">${s.score}</div>
-    <div class="t">${esc(s.opis)}<small>${me ? `<span class="d">${fmt(km(me, [s.lat, s.lon]))} km</span> · ` : ''}${s.pow_m2.toLocaleString('pl')} m² · ${esc(s.nawierzchnia)}</small></div>
-    <div class="w">Pusto: ${esc(s.kiedy)}${s.uwagi ? ' · ' + esc(s.uwagi) : ''}</div>
-    <div class="acts"><a class="btn go" href="${nav(s)}" target="_blank" rel="noopener">Nawiguj</a>
-      <button class="btn" type="button" data-show="${s.nr}">Pokaż</button>
-      <a class="btn" href="${CLAUDE_URL}" target="_blank" rel="noopener">Oceń</a></div></div>`).join('')
-    || '<div class="st">Brak miejsc – zmień minimum punktów.</div>';
+  $('list').innerHTML = list.slice(0, 80).map(s => `<article class="it${s.nr === sel ? ' sel' : ''}" data-nr="${s.nr}">
+    <div class="sc" style="background:${col(s.score)}"><b>${s.score}</b><span>PKT</span></div>
+    <div><div class="t">${esc(s.opis)}</div>
+      <div class="meta">${me ? `<span class="km">${fmt(km(me, [s.lat, s.lon]))} km</span>` : ''}<span>${s.pow_m2.toLocaleString('pl')} m²</span><span>${fmt(s.km_od_centrum)} km od centrum</span></div></div>
+    <div class="tags">${tags(s)}</div>
+    <div class="acts"><a class="btn go" href="${nav(s)}" target="_blank" rel="noopener">${ICON.nav}Nawiguj</a>
+      <button class="btn" type="button" data-show="${s.nr}">${ICON.eye}Pokaż</button>
+      <a class="btn" href="${CLAUDE_URL}" target="_blank" rel="noopener">${ICON.star}Oceń</a></div></article>`).join('')
+    || '<div class="empty">Brak miejsc – wybierz niższe minimum punktów.</div>';
 }
 function pick(nr, fly) {
-  sel = nr; render();
+  sel = nr; render(); refreshPins();
   const s = DATA.find(x => x.nr === nr); if (!s) return;
-  if (fly) { follow = false; map.flyTo([s.lat, s.lon], 18); layers[nr] && layers[nr].openPopup(); }
+  if (fly) { follow = false; map.flyTo([s.lat, s.lon], 18); setTimeout(() => layers[nr] && layers[nr].poly.openPopup(), 600); }
   const el = document.querySelector(`[data-nr="${nr}"]`); if (el) el.scrollIntoView({block: 'nearest', behavior: 'smooth'});
 }
 
-$('list').addEventListener('click', e => { const b = e.target.closest('[data-show]'); if (b) pick(+b.dataset.show, true); });
-$('min').addEventListener('change', () => { drawLayers(); render(); });
-$('sort').addEventListener('change', render);
-$('loc').addEventListener('click', () => { follow = true; if (me) map.flyTo(me, 15); });
-map.on('dragstart', () => { follow = false; });
-
+/* ---------- GPS ---------- */
+const GPS_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>';
+function gpsBox() {
+  const box = $('gpsbox');
+  if (gpsState === 'ok' && me) {
+    const best = DATA.filter(s => s.score >= 55 && !rejected(s)).sort((a, b) => km(me, [a.lat, a.lon]) - km(me, [b.lat, b.lon]))[0];
+    box.innerHTML = best ? `<div class="near"><span class="dot"></span><span>Najbliższe dobre (55+): <b>${esc(best.opis)}</b> · ${fmt(km(me, [best.lat, best.lon]))} km</span></div>` : '';
+    return;
+  }
+  if (gpsState === 'denied') {
+    box.innerHTML = `<div class="gps err"><div class="ic">${GPS_ICON}</div><p><b>Lokalizacja zablokowana</b>
+      ${isIOS ? 'Na iPhonie włącz ją tak:' : 'Zezwól na lokalizację w ustawieniach przeglądarki dla tej strony.'}</p>
+      <button type="button" id="gpsgo">Spróbuj</button></div>
+      ${isIOS ? `<p class="help">1. <b>Ustawienia → Prywatność i ochrona → Usługi lokalizacji</b> – muszą być włączone.<br>
+      2. Tam: <b>Witryny Safari → „Podczas używania aplikacji”</b>.<br>
+      3. W Safari dotknij <b>aA</b> (lub ikonkę po lewej od adresu) → <b>Ustawienia witryny → Lokalizacja → Pytaj / Zezwalaj</b>.<br>
+      4. Wróć tu i dotknij „Spróbuj”.</p>` : ''}`;
+    return;
+  }
+  if (gpsState === 'unsupported') {
+    box.innerHTML = `<div class="gps err"><div class="ic">${GPS_ICON}</div><p><b>Brak GPS</b>Ta przeglądarka nie udostępnia lokalizacji.</p></div>`;
+    return;
+  }
+  const asking = gpsState === 'asking';
+  const err = gpsState === 'error';
+  box.innerHTML = `<div class="gps${err ? ' err' : ''}"><div class="ic">${GPS_ICON}</div>
+    <p><b>${asking ? 'Szukam Cię…' : err ? 'Nie złapało GPS' : 'Pokaż spoty najbliżej mnie'}</b>${asking ? 'Zezwól na lokalizację, jeśli telefon zapyta.' : err ? 'Wyjdź na zewnątrz albo spróbuj jeszcze raz.' : 'Dotknij, żeby włączyć lokalizację.'}</p>
+    ${asking ? '' : `<button type="button" id="gpsgo">${err ? 'Ponów' : 'Włącz GPS'}</button>`}</div>`;
+}
 function onPos(p) {
   const first = !me;
   me = [p.coords.latitude, p.coords.longitude];
-  if (!meMarker) meMarker = L.marker(me, {icon: L.divIcon({className: '', html: '<div class="me-dot"></div>', iconSize: [16, 16]}), zIndexOffset: 1000}).addTo(map);
+  gpsState = 'ok';
+  $('loc').classList.add('on');
+  if (!meMarker) meMarker = L.marker(me, {icon: L.divIcon({className: '', html: '<div class="me-dot"></div>', iconSize: [18, 18]}), zIndexOffset: 2000}).addTo(map);
   else meMarker.setLatLng(me);
-  const best = DATA.filter(s => s.score >= 55 && !rejected(s)).sort((a, b) => km(me, [a.lat, a.lon]) - km(me, [b.lat, b.lon]))[0];
-  $('st').innerHTML = best ? `Najbliższe dobre (55+): <b>${esc(best.opis)}</b> – ${fmt(km(me, [best.lat, best.lon]))} km` : 'Lokalizacja OK';
-  if (first) { $('sort').value = 'me'; if (follow) map.setView(me, 13); }
-  render();
+  if (first) { sortBy = 'me'; setChips(); if (follow) map.setView(me, 13); }
+  gpsBox(); render();
 }
 function onErr(e) {
-  $('st').textContent = e && e.code === 1 ? 'Brak zgody na lokalizację – włącz ją w ustawieniach przeglądarki dla tej strony.' : 'Nie mogę ustalić lokalizacji. Sortuję po punktach.';
-  $('sort').value = 'score'; render();
+  gpsState = !navigator.geolocation ? 'unsupported' : (e && e.code === 1 ? 'denied' : 'error');
+  watching = false;
+  if (!me) { sortBy = 'score'; setChips(); }
+  gpsBox(); render();
+}
+function startGPS() {
+  if (!navigator.geolocation) return onErr();
+  gpsState = 'asking'; gpsBox();
+  // getCurrentPosition wywolane z dotkniecia – iOS wtedy pokazuje pytanie o zgode
+  navigator.geolocation.getCurrentPosition(p => {
+    onPos(p);
+    if (!watching) { watching = true; navigator.geolocation.watchPosition(onPos, () => {}, {enableHighAccuracy: true, maximumAge: 15000, timeout: 30000}); }
+  }, onErr, {enableHighAccuracy: true, maximumAge: 30000, timeout: 20000});
 }
 
-fetch('spoty.json').then(r => r.json()).then(d => {
-  DATA = d; drawLayers(); render();
-  if (navigator.geolocation) navigator.geolocation.watchPosition(onPos, onErr, {enableHighAccuracy: true, maximumAge: 15000, timeout: 20000});
-  else onErr();
-}).catch(() => { $('st').textContent = 'Nie udało się wczytać danych.'; });
+/* ---------- sterowanie ---------- */
+function setChips() {
+  document.querySelectorAll('[data-min]').forEach(c => c.classList.toggle('on', +c.dataset.min === minScore));
+  document.querySelectorAll('[data-sort]').forEach(c => c.classList.toggle('on', c.dataset.sort === sortBy));
+}
+$('chips').addEventListener('click', e => {
+  const c = e.target.closest('.chip'); if (!c) return;
+  if (c.dataset.min != null) { minScore = +c.dataset.min; drawLayers(); }
+  if (c.dataset.sort) { sortBy = c.dataset.sort; if (sortBy === 'me' && !me) startGPS(); }
+  setChips(); render();
+});
+$('gpsbox').addEventListener('click', e => { if (e.target.closest('#gpsgo')) startGPS(); });
+$('list').addEventListener('click', e => {
+  const b = e.target.closest('[data-show]'); if (b) { pick(+b.dataset.show, true); document.body.classList.remove('full'); }
+});
+$('loc').addEventListener('click', () => { follow = true; if (me) map.flyTo(me, 15); else startGPS(); });
+$('layer').addEventListener('click', () => {
+  onSat = !onSat;
+  map.removeLayer(onSat ? osm : sat); (onSat ? sat : osm).addTo(map);
+});
+$('grab').addEventListener('click', () => {
+  const b = document.body.classList;
+  if (b.contains('full')) { b.remove('full'); b.add('mini'); }
+  else if (b.contains('mini')) b.remove('mini');
+  else b.add('full');
+  setTimeout(() => map.invalidateSize(), 320);
+});
+map.on('dragstart', () => { follow = false; });
+
+/* ---------- start ---------- */
+gpsBox(); setChips();
+fetch('spoty.json').then(r => r.json()).then(async d => {
+  DATA = d; drawLayers(); render(); gpsBox();
+  if (!navigator.geolocation) return onErr();
+  // jesli zgoda juz jest – wlacz od razu; inaczej czekaj na dotkniecie przycisku
+  let state = 'prompt';
+  try { state = (await navigator.permissions.query({name: 'geolocation'})).state; } catch (_) {}
+  if (state === 'granted') startGPS();
+  else if (state === 'denied') { gpsState = 'denied'; sortBy = 'score'; setChips(); gpsBox(); render(); }
+  else if (!isIOS) startGPS();
+  else { sortBy = 'score'; setChips(); render(); }
+}).catch(() => { $('list').innerHTML = '<div class="empty">Nie udało się wczytać danych.</div>'; });
 }
 </script>
 </body>

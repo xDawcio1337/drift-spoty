@@ -78,6 +78,20 @@ textarea{width:100%;min-height:60px;border-radius:12px;border:1px solid var(--li
 .toast[hidden]{display:none}
 .toast button{height:34px;border-radius:10px;border:0;background:#3a4048;padding:0 12px;font-weight:700}
 .empty{color:var(--mut);padding:30px;text-align:center}
+/* ekran hasla */
+#lock{position:fixed;inset:0;z-index:5000;background:var(--bg);display:grid;place-items:center;padding:20px}
+#lock form{width:100%;max-width:340px;display:grid;gap:14px;text-align:center}
+#lock .logo{width:56px;height:56px;border-radius:16px;font-size:24px;margin:0 auto}
+#lock h1{margin:0;font:800 24px/1.1 "Barlow Condensed",sans-serif;text-transform:uppercase;letter-spacing:.5px}
+#lock p{margin:0;color:var(--mut);font-size:14px}
+#lock input{height:50px;border-radius:14px;border:1.5px solid var(--line);background:var(--panel);color:var(--ink);font:18px Barlow,sans-serif;padding:0 14px;text-align:center}
+#lock input:focus{outline:none;border-color:var(--acc)}
+#lock button{height:50px;border-radius:14px;border:0;background:linear-gradient(135deg,var(--acc),var(--acc2));color:#fff;font-weight:700;font-size:16px}
+#lock .err{color:#ff8f80;min-height:20px}
+#lock .shake{animation:shake .35s}
+@keyframes shake{25%{transform:translateX(-8px)}50%{transform:translateX(8px)}75%{transform:translateX(-4px)}}
+@media(prefers-reduced-motion:reduce){#lock .shake{animation:none}}
+body.locked .app,body.locked .toast{display:none}
 .leaflet-control-attribution{background:rgba(14,16,19,.6)!important;color:#777!important;font-size:10px}
 @media(max-width:1100px){.main{grid-template-columns:240px minmax(0,1fr) 380px}}
 @media(max-width:820px){
@@ -91,7 +105,16 @@ textarea{width:100%;min-height:60px;border-radius:12px;border:1px solid var(--li
 }
 </style>
 </head>
-<body>
+<body class="locked">
+<div id="lock"><form id="lockf" autocomplete="off">
+  <div class="logo">SD</div>
+  <h1>Sprawdzanie miejsc</h1>
+  <p>Podaj hasło, żeby wejść.</p>
+  <input id="pass" type="password" placeholder="Hasło" aria-label="Hasło" autofocus>
+  <button type="submit">Wejdź</button>
+  <div class="err" id="perr"></div>
+  <p><a href="./">← wróć do mapy</a></p>
+</form></div>
 <div class="app">
   <header class="top">
     <div class="logo">SD</div>
@@ -297,12 +320,37 @@ $('send').addEventListener('click', () => {
     () => { keys.forEach(k => { if (OC[k]) OC[k].sent = false; }); saveOC(); build(); });
 });
 
-/* ---------- start ---------- */
-fetch('spoty.json').then(r => r.json()).then(d => {
-  DATA = d;
-  others = L.layerGroup(DATA.filter(s => !rejected(s)).map(s => L.polygon(s.o, {color: col(s.score), weight: 1, fillOpacity: .12, interactive: false}))).addTo(map);
-  build(); list[0] ? select(list[0]) : drawSide();
-}).catch(() => { $('side').innerHTML = '<div class="empty">Nie udało się wczytać danych.</div>'; });
+/* ---------- haslo ---------- */
+// w kodzie jest tylko skrot SHA-256 hasla, nie samo haslo
+const PASS_HASH = '14f14ae8ff4db986b09aca642dbbb437f94b36ccc28587eba336f99c3c223c6d';
+const SESSION = 'drift_admin_ok';
+async function hash(txt) {
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('drift-spoty:' + txt));
+  return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('');
+}
+let started = false;
+function unlock() {
+  try { sessionStorage.setItem(SESSION, PASS_HASH); } catch (_) {}
+  document.body.classList.remove('locked'); $('lock').remove();
+  if (started) return; started = true;
+  map.invalidateSize();
+  fetch('spoty.json').then(r => r.json()).then(d => {
+    DATA = d;
+    others = L.layerGroup(DATA.filter(s => !rejected(s)).map(s => L.polygon(s.o, {color: col(s.score), weight: 1, fillOpacity: .12, interactive: false}))).addTo(map);
+    build(); list[0] ? select(list[0]) : drawSide();
+  }).catch(() => { $('side').innerHTML = '<div class="empty">Nie udało się wczytać danych.</div>'; });
+}
+$('lockf').addEventListener('submit', async e => {
+  e.preventDefault();
+  const v = $('pass').value.trim().toLowerCase();
+  if (v && await hash(v) === PASS_HASH) return unlock();
+  $('perr').textContent = 'Złe hasło.';
+  const f = $('lockf'); f.classList.remove('shake'); void f.offsetWidth; f.classList.add('shake');
+  $('pass').select();
+});
+let saved = null;
+try { saved = sessionStorage.getItem(SESSION); } catch (_) {}
+if (saved === PASS_HASH) unlock(); else $('pass').focus();
 }
 </script>
 </body>

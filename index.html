@@ -108,40 +108,6 @@ body.mini{--sheet:150px}
 .leaflet-control-attribution{background:rgba(14,16,19,.6)!important;color:#777!important;font-size:10px}
 .leaflet-control-attribution a{color:#999!important}
 
-/* ocena */
-.send{flex:none;height:36px;padding:0 12px;border-radius:12px;border:0;background:linear-gradient(135deg,var(--acc),var(--acc2));color:#fff;font-weight:700;font-size:13px}
-.done-tag{background:rgba(76,155,255,.16)!important;color:#8cc0ff!important}
-.pin.done{box-shadow:0 0 0 3px #4c9bff,0 3px 10px rgba(0,0,0,.55)}
-.pin i{position:absolute;top:-9px;right:-9px;transform:rotate(45deg);font-style:normal;font-size:11px;background:#4c9bff;color:#fff;border-radius:8px;padding:1px 4px;font-weight:700}
-.pin{position:relative}
-#rate{position:fixed;inset:0;z-index:10;background:rgba(0,0,0,.55);display:flex;align-items:flex-end;justify-content:center}
-#rate[hidden]{display:none}
-.rbox{width:100%;max-width:520px;max-height:92vh;overflow-y:auto;background:var(--bg);border-radius:22px 22px 0 0;padding:16px 16px calc(16px + var(--bot));display:grid;gap:14px;box-shadow:0 -10px 34px rgba(0,0,0,.6)}
-.rhead{display:flex;gap:10px;align-items:flex-start}
-.rhead h2{margin:0;flex:1;font:700 18px/1.25 Barlow,sans-serif}
-.rhead h2 small{display:block;font-weight:500;font-size:13px;color:var(--mut);margin-top:3px}
-.x{width:40px;height:40px;border-radius:12px;border:1px solid var(--line);background:var(--panel);font-size:20px;flex:none}
-.glinks{display:flex;gap:8px}
-.glinks a{flex:1}
-.q{display:grid;gap:7px}
-.q>b{font-size:13px;color:var(--mut);font-weight:600}
-.opts{display:flex;flex-wrap:wrap;gap:7px}
-.opt{height:42px;padding:0 14px;border-radius:13px;border:1px solid var(--line);background:var(--panel);font-weight:600;font-size:15px;color:var(--ink)}
-.opt.on{background:var(--ink);color:#111;border-color:var(--ink)}
-.opt.on.bad{background:#f2862e;border-color:#f2862e}
-.opt.on.good{background:#2fbf71;border-color:#2fbf71}
-.stars{display:flex;gap:6px}
-.stars button{flex:1;height:50px;border-radius:13px;border:1px solid var(--line);background:var(--panel);font-size:24px;color:#555}
-.stars button.on{color:#ffc93a;border-color:#6b5a20;background:#2a2412}
-textarea{width:100%;min-height:64px;border-radius:13px;border:1px solid var(--line);background:var(--panel);color:var(--ink);font:16px Barlow,sans-serif;padding:10px 12px;resize:vertical}
-.rfoot{display:flex;gap:8px}
-.btn.no{background:rgba(255,75,58,.1);border-color:rgba(255,75,58,.45);color:#ff8f80}
-.btn.no.on{background:var(--acc);border-color:var(--acc);color:#fff}
-.toast{position:fixed;z-index:20;left:12px;right:12px;bottom:calc(var(--sheet) + 14px);max-width:520px;margin:auto;background:#262b32;border-radius:14px;padding:12px 14px;font-size:14px;display:flex;gap:10px;align-items:center;box-shadow:0 6px 20px rgba(0,0,0,.5)}
-.toast[hidden]{display:none}
-.toast span{flex:1}
-.toast button{flex:none;height:36px;border-radius:10px;border:0;background:#3a4048;padding:0 12px;font-weight:700}
-
 @media(min-width:900px){
   #sheet{left:auto;top:0;width:430px;height:100%;border-radius:0;box-shadow:-10px 0 34px rgba(0,0,0,.5)}
   .grab{display:none}
@@ -158,11 +124,7 @@ textarea{width:100%;min-height:64px;border-radius:13px;border:1px solid var(--li
   <div class="logo">SD</div>
   <h1>Spoty do driftu<small id="cnt">Lublin i okolice</small></h1>
   <div class="grow"></div>
-  <button class="send" id="send" type="button" hidden></button>
 </header>
-
-<div id="rate" hidden><div class="rbox" id="rbox"></div></div>
-<div class="toast" id="toast" hidden><span id="toastt"></span><button type="button" id="toastb"></button></div>
 
 <div class="fabs">
   <button class="fab" id="layer" aria-label="Zmień podkład mapy" title="Satelita / mapa">
@@ -183,7 +145,6 @@ textarea{width:100%;min-height:64px;border-radius:13px;border:1px solid var(--li
       <button class="chip on" data-min="50">50+</button>
       <button class="chip" data-min="60">60+</button>
       <span class="sep"></span>
-      <button class="chip" data-todo="1">Nieocenione</button>
       <button class="chip on" data-sort="me">Najbliżej</button>
       <button class="chip" data-sort="score">Najlepsze</button>
     </div>
@@ -194,7 +155,6 @@ textarea{width:100%;min-height:64px;border-radius:13px;border:1px solid var(--li
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 {
-const CLAUDE_URL = 'https://claude.ai/artifact/VwN4ikcG3FEpt65NPxesqr';
 const $ = id => document.getElementById(id);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const col = s => s >= 60 ? '#2fbf71' : s >= 50 ? '#f2c230' : s >= 40 ? '#f2862e' : '#c0634f';
@@ -202,15 +162,7 @@ const rejected = s => /ODPADA|PRYWATNY/.test(s.uwagi || '');
 const km = (a, b) => { const kx = 111.32 * Math.cos(a[0] * Math.PI / 180); return Math.hypot((a[1] - b[1]) * kx, (a[0] - b[0]) * 110.54); };
 const fmt = d => d < 10 ? d.toFixed(1).replace('.', ',') : Math.round(d);
 const nav = s => `https://www.google.com/maps/dir/?api=1&destination=${s.lat},${s.lon}&travelmode=driving`;
-const REPO = 'xDawcio1337/drift-spoty';
 const gpin = s => `https://www.google.com/maps/search/?api=1&query=${s.lat},${s.lon}`;
-const gsat = s => `https://www.google.com/maps/@${s.lat},${s.lon},120m/data=!3m1!1e3`;
-const key = s => `${(+s.lat).toFixed(5)},${(+s.lon).toFixed(5)}`;
-const STORE = 'drift_oceny_v1';
-let OC = {};
-try { OC = JSON.parse(localStorage.getItem(STORE)) || {}; } catch (_) { OC = {}; }
-const saveOC = () => { try { localStorage.setItem(STORE, JSON.stringify(OC)); } catch (_) {} updSend(); };
-const today = () => { const d = new Date(), p = n => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`; };
 const isIOS =/iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const ICON = {
   pin: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12Z"/><circle cx="12" cy="10" r="2.5"/></svg>',
@@ -233,12 +185,12 @@ let minScore = 50, sortBy = 'me', gpsState = 'idle'; // idle | asking | ok | den
 function popup(s) {
   return `<b>${s.score} pkt</b> · ${esc(s.opis)}<br>${s.pow_m2.toLocaleString('pl')} m² · ${esc(s.nawierzchnia)}<br>
     Pusto: ${esc(s.kiedy)}${me ? `<br><b>${fmt(km(me, [s.lat, s.lon]))} km od Ciebie</b>` : ''}<br>
-    <a href="${nav(s)}" target="_blank" rel="noopener">Nawiguj</a> · <a href="#" data-rate="${s.nr}">Oceń</a>`;
+    <a href="${nav(s)}" target="_blank" rel="noopener">Nawiguj</a> · <a href="${gpin(s)}" target="_blank" rel="noopener">Google Maps</a>`;
 }
 function pinIcon(s) {
   const z = s.nr === sel ? 42 : 34;
   return L.divIcon({className: '', iconSize: [z, z], iconAnchor: [z / 2, z], popupAnchor: [0, -z],
-    html: `<div class="pin${s.nr === sel ? ' sel' : ''}${OC[key(s)] ? ' done' : ''}" style="background:${col(s.score)}"><b>${s.score}</b>${OC[key(s)] ? `<i>${isQuick(OC[key(s)]) ? '✕' : '★' + (OC[key(s)].ocena || '?')}</i>` : ''}</div>`});
+    html: `<div class="pin${s.nr === sel ? ' sel' : ''}" style="background:${col(s.score)}"><b>${s.score}</b></div>`});
 }
 function drawLayers() {
   for (const k in layers) { map.removeLayer(layers[k].poly); map.removeLayer(layers[k].pin); }
@@ -255,13 +207,9 @@ function drawLayers() {
 function refreshPins() { for (const s of shown()) layers[s.nr] && layers[s.nr].pin.setIcon(pinIcon(s)); }
 
 /* ---------- lista ---------- */
-let todoOnly = false, lastList = [];
-function shown() { return DATA.filter(s => s.score >= minScore && !rejected(s) && !(todoOnly && OC[key(s)])); }
+function shown() { return DATA.filter(s => s.score >= minScore && !rejected(s)); }
 function tags(s) {
   const out = [];
-  const o = OC[key(s)];
-  if (isQuick(o)) out.push(['warn', esc(`Twoja ocena: ${o.ot.filter(x => QUICK[x]).map(x => QUICK[x].toLowerCase()).join(', ')}${o.kom ? ' – ' + o.kom : ''}${o.sent ? '' : ' (niewysłana)'}`)]);
-  else if (o) out.push(['done-tag', esc(`Twoja ocena: ${'★'.repeat(o.ocena || 0)}${[o.naw, o.stan, ...(o.ot || [])].filter(Boolean).length ? ' · ' + [o.naw, o.stan, ...(o.ot || [])].filter(Boolean).join(', ') : ''}${o.sent ? '' : ' (niewysłana)'}`)]);
   const n = (s.nawierzchnia || '').toLowerCase();
   if (/asfalt|beton|kostk|twarda/.test(n)) out.push(['good', esc(s.nawierzchnia.replace(/\s*\(.*\)/, ''))]);
   else if (/grunt|żwir|nieużyt|trawa/.test(n)) out.push(['warn', esc(s.nawierzchnia.replace(/\s*\(.*\)/, ''))]);
@@ -274,7 +222,6 @@ function render() {
   const list = shown();
   if (sortBy === 'me' && me) list.sort((a, b) => km(me, [a.lat, a.lon]) - km(me, [b.lat, b.lon]));
   else list.sort((a, b) => b.score - a.score);
-  lastList = list;
   $('list').innerHTML = list.slice(0, 80).map(s => `<article class="it${s.nr === sel ? ' sel' : ''}" data-nr="${s.nr}">
     <div class="sc" style="background:${col(s.score)}"><b>${s.score}</b><span>PKT</span></div>
     <div><div class="t">${esc(s.opis)}</div>
@@ -282,7 +229,7 @@ function render() {
     <div class="tags">${tags(s)}</div>
     <div class="acts"><a class="btn go" href="${nav(s)}" target="_blank" rel="noopener">${ICON.nav}Nawiguj</a>
       <button class="btn" type="button" data-show="${s.nr}">${ICON.eye}Pokaż</button>
-      <button class="btn" type="button" data-rate="${s.nr}">${ICON.star}${OC[key(s)] ? 'Popraw' : 'Oceń'}</button></div></article>`).join('')
+      <a class="btn" href="${gpin(s)}" target="_blank" rel="noopener">${ICON.pin}Google Maps</a></div></article>`).join('')
     || '<div class="empty">Brak miejsc – wybierz niższe minimum punktów.</div>';
 }
 function pick(nr, fly) {
@@ -354,103 +301,6 @@ function startGPS() {
   }, onErr, {enableHighAccuracy: true, maximumAge: 30000, timeout: 20000});
 }
 
-/* ---------- ocena ---------- */
-const Q = {
-  naw: ['asfalt', 'kostka', 'beton/płyty', 'żwir', 'grunt'],
-  stan: ['bez lipy', 'pół lipa', 'lipa'],
-  ot: ['odludzie', 'auta', 'ludzie', 'sklep', 'szlaban/brama'],
-};
-const QUICK = {'zamknięte': 'Nie da się wjechać', 'nie ma placu': 'Nie ma tu placu'};
-const isQuick = o => o && !o.ocena && (o.ot || []).some(x => QUICK[x]);
-const TONE = {'bez lipy': 'good', 'pół lipa': 'bad', lipa: 'bad', odludzie: 'good', auta: 'bad', ludzie: 'bad', sklep: 'bad', 'szlaban/brama': 'bad', 'zamknięte': 'bad', 'nie ma placu': 'bad'};
-let cur = null, draft = null;
-function openRate(nr) {
-  cur = DATA.find(x => x.nr === nr); if (!cur) return;
-  const o = OC[key(cur)] || {};
-  draft = {ocena: o.ocena || 0, naw: o.naw || '', stan: o.stan || '', ot: [...(o.ot || [])], kom: o.kom || ''};
-  drawRate(); $('rate').hidden = false; $('rbox').scrollTop = 0;
-}
-function drawRate() {
-  const s = cur, d = draft;
-  const opts = (g, multi) => Q[g].map(v => {
-    const on = multi ? d[g].includes(v) : d[g] === v;
-    return `<button type="button" class="opt${on ? ' on ' + (TONE[v] || '') : ''}" data-g="${g}" data-v="${esc(v)}">${esc(v)}</button>`;
-  }).join('');
-  $('rbox').innerHTML = `
-    <div class="rhead"><h2>${esc(s.opis)}<small>${s.score} pkt · ${s.pow_m2.toLocaleString('pl')} m² · program: ${esc(s.nawierzchnia)}</small></h2>
-      <button class="x" type="button" data-close aria-label="Zamknij">×</button></div>
-    <div class="glinks"><a class="btn go" href="${gpin(s)}" target="_blank" rel="noopener">${ICON.pin}Pinezka w Google Maps</a>
-      <a class="btn" href="${gsat(s)}" target="_blank" rel="noopener">${ICON.eye}Satelita</a></div>
-    <div class="q"><b>Szybko – jedno dotknięcie zapisuje i idzie dalej</b><div class="glinks">${Object.entries(QUICK).map(([v, l]) =>
-      `<button type="button" class="btn no${d.ot.includes(v) ? ' on' : ''}" data-quick="${esc(v)}">${l}</button>`).join('')}</div></div>
-    <div class="q"><b>Ocena ogólna</b><div class="stars">${[1, 2, 3, 4, 5].map(i => `<button type="button" data-star="${i}" class="${i <= d.ocena ? 'on' : ''}" aria-label="${i} gwiazdki">★</button>`).join('')}</div></div>
-    <div class="q"><b>Nawierzchnia</b><div class="opts">${opts('naw')}</div></div>
-    <div class="q"><b>Lipa</b><div class="opts">${opts('stan')}</div></div>
-    <div class="q"><b>Otoczenie (można kilka)</b><div class="opts">${opts('ot', true)}</div></div>
-    <div class="q"><b>Komentarz (opcjonalnie)</b><textarea id="kom" placeholder="np. równy żwir, odludzie / wjazd od tyłu">${esc(d.kom)}</textarea></div>
-    <div class="rfoot"><button class="btn go" type="button" data-save="next">Zapisz i następne</button>
-      <button class="btn" type="button" data-save="close">Zapisz</button></div>`;
-}
-function saveRate(then) {
-  draft.kom = $('kom').value.trim();
-  if (!draft.ocena && !draft.naw && !draft.stan && !draft.ot.length && !draft.kom) { closeRate(); return; }
-  OC[key(cur)] = {lat: cur.lat, lon: cur.lon, opis: cur.opis, ...draft, data: today(), sent: false};
-  const pos = lastList.findIndex(x => x.nr === cur.nr);
-  saveOC(); drawLayers(); render();
-  if (todoOnly && pos >= 0) lastList = lastList.slice(0, pos).concat([cur], lastList.slice(pos));
-  const idx = lastList.findIndex(x => x.nr === cur.nr);
-  const nxt = then === 'next' ? lastList.slice(idx + 1).concat(lastList.slice(0, idx)).find(x => !OC[key(x)]) : null;
-  if (nxt) { pick(nxt.nr, true); openRate(nxt.nr); toast('Zapisane. Następne miejsce ↓'); }
-  else closeRate();
-}
-function closeRate() { $('rate').hidden = true; }
-$('rbox').addEventListener('click', e => {
-  const t = e.target.closest('button'); if (!t) return;
-  if (t.dataset.close != null) return closeRate();
-  if (t.dataset.save) return saveRate(t.dataset.save);
-  if (t.dataset.quick) { draft = {ocena: 0, naw: '', stan: '', ot: [t.dataset.quick], kom: ''}; return saveRate('next'); }
-  draft.kom = $('kom').value;
-  if (t.dataset.star) draft.ocena = +t.dataset.star === draft.ocena ? 0 : +t.dataset.star;
-  if (t.dataset.g) {
-    const g = t.dataset.g, v = t.dataset.v;
-    if (Array.isArray(draft[g])) draft[g] = draft[g].includes(v) ? draft[g].filter(x => x !== v) : [...draft[g], v];
-    else draft[g] = draft[g] === v ? '' : v;
-  }
-  drawRate();
-});
-$('rate').addEventListener('click', e => { if (e.target.id === 'rate') closeRate(); });
-document.addEventListener('click', e => {
-  const r = e.target.closest('[data-rate]'); if (!r) return;
-  e.preventDefault(); openRate(+r.dataset.rate);
-});
-
-/* ---------- wysylka ocen na GitHub ---------- */
-let toastFn = null;
-function toast(msg, btn, fn) {
-  $('toastt').textContent = msg; $('toastb').hidden = !btn; $('toastb').textContent = btn || ''; toastFn = fn || null;
-  $('toast').hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => { $('toast').hidden = true; }, btn ? 15000 : 2500);
-}
-$('toastb').addEventListener('click', () => { $('toast').hidden = true; toastFn && toastFn(); });
-function updSend() {
-  const n = Object.values(OC).filter(o => !o.sent).length;
-  $('send').hidden = !n; $('send').textContent = `Wyślij oceny (${n})`;
-}
-$('send').addEventListener('click', () => {
-  const un = Object.entries(OC).filter(([, o]) => !o.sent);
-  const lines = [], keys = [];
-  for (const [k, o] of un) {
-    const {sent, ...rec} = o;
-    const l = JSON.stringify(rec);
-    if (encodeURIComponent(lines.concat(l).join('\n')).length > 6000) break;
-    lines.push(l); keys.push(k);
-  }
-  const body = 'Oceny z telefonu – nie zmieniaj bloku poniżej, kliknij tylko „Create”.\n\n```json\n' + lines.join('\n') + '\n```';
-  const url = `https://github.com/${REPO}/issues/new?labels=oceny&title=${encodeURIComponent(`Oceny: ${keys.length} miejsc (${today()})`)}&body=${encodeURIComponent(body)}`;
-  keys.forEach(k => { OC[k].sent = true; }); saveOC(); render();
-  const a = document.createElement('a'); a.href = url; a.target = '_blank'; a.rel = 'noopener'; document.body.appendChild(a); a.click(); a.remove();
-  toast(`Otworzyłem GitHuba z ${keys.length} ocenami – kliknij tam „Create”.`, 'Nie wysłało się', () => { keys.forEach(k => { if (OC[k]) OC[k].sent = false; }); saveOC(); render(); });
-});
-
 /* ---------- sterowanie ---------- */
 function setChips() {
   document.querySelectorAll('[data-min]').forEach(c => c.classList.toggle('on', +c.dataset.min === minScore));
@@ -459,7 +309,6 @@ function setChips() {
 $('chips').addEventListener('click', e => {
   const c = e.target.closest('.chip'); if (!c) return;
   if (c.dataset.min != null) { minScore = +c.dataset.min; drawLayers(); }
-  if (c.dataset.todo) { todoOnly = !todoOnly; c.classList.toggle('on', todoOnly); drawLayers(); }
   if (c.dataset.sort) { sortBy = c.dataset.sort; if (sortBy === 'me' && !me) startGPS(); }
   setChips(); render();
 });
@@ -480,13 +329,9 @@ $('grab').addEventListener('click', () => {
   setTimeout(() => map.invalidateSize(), 320);
 });
 map.on('dragstart', () => { follow = false; });
-map.on('popupopen', e => {
-  const a = e.popup.getElement().querySelector('[data-rate]');
-  if (a) a.addEventListener('click', ev => { ev.preventDefault(); map.closePopup(); openRate(+a.dataset.rate); });
-});
 
 /* ---------- start ---------- */
-gpsBox(); setChips(); updSend();
+gpsBox(); setChips();
 fetch('spoty.json').then(r => r.json()).then(async d => {
   DATA = d; drawLayers(); render(); gpsBox();
   if (!navigator.geolocation) return onErr();

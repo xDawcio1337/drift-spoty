@@ -126,7 +126,7 @@ body.adding #map{cursor:crosshair}
     <button class="chip" data-min="40">40+</button>
     <button class="chip on" data-min="50">50+</button>
     <button class="chip" data-min="60">60+</button>
-    <button class="chip" id="trawonly">Tylko trawniki</button>
+    <button class="chip" id="trawonly">Tylko kandydaci</button>
     <button class="chip" id="showdone">Pokaż ocenione</button>
     <button class="send" id="send" type="button" disabled>Wyślij oceny (0)</button>
     <a class="back" href="./">← mapa</a>
@@ -187,7 +187,7 @@ function status(s) {
   return `<span class="qs ok">${o.ocena ? '★' + o.ocena : '✓'}</span>`;
 }
 function build() {
-  const base = DATA.filter(s => s.score >= minScore && !rejected(s) && (!trawOnly || /^Trawnik/.test(s.opis))).sort((a, b) => b.score - a.score);
+  const base = DATA.filter(s => s.score >= minScore && !rejected(s) && (!trawOnly || /^Kandydat/.test(s.opis))).sort((a, b) => b.score - a.score);
   const done = base.filter(s => OC[key(s)]).length;
   $('pbar').style.width = (base.length ? 100 * done / base.length : 0) + '%';
   $('ptxt').textContent = `ocenione ${done} / ${base.length}`;

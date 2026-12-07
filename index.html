@@ -176,6 +176,8 @@ const osm = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {m
 const map = L.map('map', {layers: [sat], zoomControl: false, attributionControl: true}).setView([51.2465, 22.5684], 11);
 let onSat = true;
 
+const LUBLIN = [51.2465, 22.5684];
+let acc = 0, accCircle = null;
 let DATA = [], me = null, meMarker = null, sel = null, layers = {}, follow = true, watching = false;
 let minScore = 50, sortBy = 'me', gpsState = 'idle'; // idle | asking | ok | denied | error | unsupported
 
@@ -243,7 +245,11 @@ function gpsBox() {
   const box = $('gpsbox');
   if (gpsState === 'ok' && me) {
     const best = DATA.filter(s => s.score >= 55 && !rejected(s)).sort((a, b) => km(me, [a.lat, a.lon]) - km(me, [b.lat, b.lon]))[0];
-    box.innerHTML = best ? `<div class="near"><span class="dot"></span><span>Najbliższe dobre (55+): <b>${esc(best.opis)}</b> · ${fmt(km(me, [best.lat, best.lon]))} km</span></div>` : '';
+    const far = km(me, LUBLIN) > 60;
+    const rough = acc > 1000;
+    const warn = far || rough ? `<p class="help" style="margin:8px 2px 0">⚠️ ${rough ? `Lokalizacja przybliżona (±${fmt(acc / 1000)} km) – to urządzenie nie ma GPS i zgaduje po internecie/Wi-Fi.` : ''}
+      ${far ? `Wychodzi ${fmt(km(me, LUBLIN))} km od Lublina.` : ''} Na telefonie z GPS będzie dokładnie.</p>` : '';
+    box.innerHTML = (best ? `<div class="near"><span class="dot"></span><span>Najbliższe dobre (55+): <b>${esc(best.opis)}</b> · ${fmt(km(me, [best.lat, best.lon]))} km</span></div>` : '') + warn;
     return;
   }
   if (gpsState === 'denied') {
@@ -269,10 +275,13 @@ function gpsBox() {
 function onPos(p) {
   const first = !me;
   me = [p.coords.latitude, p.coords.longitude];
+  acc = p.coords.accuracy || 0;
   gpsState = 'ok';
   $('loc').classList.add('on');
   if (!meMarker) meMarker = L.marker(me, {icon: L.divIcon({className: '', html: '<div class="me-dot"></div>', iconSize: [18, 18]}), zIndexOffset: 2000}).addTo(map);
   else meMarker.setLatLng(me);
+  if (!accCircle) accCircle = L.circle(me, {radius: acc, color: '#4c9bff', weight: 1, fillOpacity: .08, interactive: false}).addTo(map);
+  else accCircle.setLatLng(me).setRadius(acc);
   if (first) { sortBy = 'me'; setChips(); if (follow) map.setView(me, 13); }
   gpsBox(); render();
 }

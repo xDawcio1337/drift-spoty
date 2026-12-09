@@ -181,7 +181,7 @@ const $ = id => document.getElementById(id);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const col = s => s >= 60 ? '#2fbf71' : s >= 50 ? '#f2c230' : s >= 40 ? '#f2862e' : '#c0634f';
 // nieocenione trawniki sa tylko w widoku admina (do sprawdzenia), nie na zwyklej mapie
-const rejected = s => /ODPADA|PRYWATNY/.test(s.uwagi || '') || (/^Kandydat/.test(s.opis) && !/ZGŁOSZENIE/.test(s.uwagi || ''));
+const rejected = s => /ODPADA|PRYWATNY/.test(s.uwagi || '') || (/^(Kandydat|Nieużytek)/.test(s.opis) && !/ZGŁOSZENIE/.test(s.uwagi || ''));
 const km = (a, b) => { const kx = 111.32 * Math.cos(a[0] * Math.PI / 180); return Math.hypot((a[1] - b[1]) * kx, (a[0] - b[0]) * 110.54); };
 const fmt = d => d < 10 ? d.toFixed(1).replace('.', ',') : Math.round(d);
 const nav = s => `https://www.google.com/maps/dir/?api=1&destination=${s.lat},${s.lon}&travelmode=driving`;
